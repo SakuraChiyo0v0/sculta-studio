@@ -2,7 +2,7 @@ Sculta Studio • GPL-3.0-or-later
 
 Copyright © 2026 SakuraChiyo0v0 and contributors
 
-Source: https://github.com/SakuraChiyo0v0/sculta-studio/tree/cee9fc10846fde84589dbf27e1e9d8ce15cdf0a8
+Source: https://github.com/SakuraChiyo0v0/sculta-studio/tree/f13a589e2e484bb6b9f6d7620d3e6129212eb740
 
 Sculta engine: https://github.com/wrong-nebula/sculta
 
