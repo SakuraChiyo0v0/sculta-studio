@@ -32,12 +32,17 @@ import {
   PanelLeft,
   PanelRight,
   Github,
+  History,
+  Folders,
+  Image as ImageIcon,
 } from 'lucide-react'
 import { design } from './scene'
+import { importFile } from './projectFile'
 import { scenes, useStudio, message } from './Studio'
 import { SceneTree, Inspector, IconButton } from './Panels'
 import type { CameraPose } from './viewport'
 import Composer from './Composer'
+import { LibraryDialog } from './LibraryDialog'
 import { playground, repository } from './environment'
 const tools = [
   ['select', '选择 (V)', MousePointer2],
@@ -47,7 +52,10 @@ const tools = [
 ] as const
 const views = { iso: '轴测视图', front: '正视图', right: '右视图', top: '顶视图' }
 const exports = [
+  ['project', 'Studio 项目', '变换、材质与显隐状态'],
   ['sculta', 'Sculta 源码', '全部部件 · 可继续编辑'],
+  ['png', '场景图片', '2400 × 1800 · 无网格'],
+  ['transparent', '透明 PNG', '2400 × 1800 · 透明背景'],
   ['glb', 'glTF 二进制', '材质和分组 · Blender'],
   ['stl', 'STL', '三维打印'],
   ['3mf', '3MF', '增材制造'],
@@ -64,6 +72,7 @@ const bindings = [
   ['复制 / 删除', 'Ctrl D / Del'],
   ['撤销 / 重做', 'Ctrl Z / Ctrl Shift Z'],
   ['导出源码', 'Ctrl S'],
+  ['保存与恢复版本', 'Ctrl Shift S'],
   ['应用脚本', 'Ctrl Enter'],
 ]
 export default function App() {
@@ -87,14 +96,7 @@ export default function App() {
   function openDoc(next: typeof doc) {
     open('')
     setDrawer('')
-    if (
-      (Object.keys(doc.edits).length ||
-        doc.hidden.length ||
-        !scenes.some((d) => d.source === doc.source && d.title === doc.title)) &&
-      !window.confirm('切换会替换本机自动保存的场景，本次会话可撤销。继续吗？')
-    )
-      return
-    void s.apply(next, '', true).then((ok) => {
+    void s.switchProject(next).then((ok) => {
       if (ok) {
         pose('iso')
         s.setTool('select')
@@ -121,6 +123,7 @@ export default function App() {
       const key = e.key.toLowerCase(),
         mod = e.ctrlKey || e.metaKey
       if (e.isComposing || busy) return
+      if (dialog === 'library' || dialog === 'versions') return
       if (dialog) {
         if (key === 'escape') closeDialog()
         if (dialog === 'code' && mod && key === 'enter') {
@@ -134,6 +137,7 @@ export default function App() {
         if (!['z', 'y', 'd', 's'].includes(key)) return
         e.preventDefault()
         if (key === 'd') void s.copy()
+        else if (key === 's' && e.shiftKey) show('versions')
         else if (key === 's') void s.output('sculta')
         else s.travel(key === 'y' || e.shiftKey ? 'redo' : 'undo')
       } else if (key === 'escape') {
@@ -174,6 +178,11 @@ export default function App() {
         <i className="divider" />
         <div className="dropdown">
           <button className="project" onClick={() => toggle('file')}>
+            {s.saved === false && (
+              <span className="storage-warning" title="保存失败，请导出项目">
+                <CloudOff />
+              </span>
+            )}
             <strong>{doc.title}</strong>
             <ChevronDown />
           </button>
@@ -184,6 +193,25 @@ export default function App() {
                   <Github /> GitHub · 查看源码
                 </a>
               )}
+              <button
+                onClick={() => {
+                  open('')
+                  show('library')
+                }}
+              >
+                <Folders />
+                我的项目
+              </button>
+              <button
+                onClick={() => {
+                  open('')
+                  show('versions')
+                }}
+              >
+                <History />
+                版本记录
+              </button>
+              <hr />
               <button onClick={() => openDoc(scenes[2])}>
                 <FilePlus2 />
                 新建项目
@@ -195,7 +223,7 @@ export default function App() {
                 }}
               >
                 <FolderOpen />
-                打开 .sculta 文件
+                打开项目或 .sculta 文件
               </button>
               <button
                 onClick={() => {
@@ -232,21 +260,22 @@ export default function App() {
           hidden
           ref={file}
           type="file"
-          accept=".sculta,.txt"
+          accept=".sculta,.txt,.studio.json,.json"
           onChange={async (e) => {
             const f = e.target.files?.[0]
             e.target.value = ''
             if (!f) return
             try {
-              if (f.size > 2000000) throw Error('暂时只支持 2 MB 以内的脚本')
-              openDoc(design(await f.text(), f.name.replace(/\.(sculta|txt)$/i, '')))
+              openDoc(await importFile(f))
             } catch (e) {
               s.setError(message(e))
             }
           }}
         />
-        <span className="saved" title="此浏览器只保留最近一个场景，长期保存请导出源码">
-          {s.saved ? (
+        <button className="saved" title="查看项目和版本" onClick={() => show('library')}>
+          {s.saved === null ? (
+            '正在保存…'
+          ) : s.saved ? (
             <>
               <Check />
               已保存到本机
@@ -254,10 +283,10 @@ export default function App() {
           ) : (
             <>
               <CloudOff />
-              保存失败，请导出源码
+              保存失败，请导出项目
             </>
           )}
-        </span>
+        </button>
         <div className="push" />
         {playground && (
           <a
@@ -271,6 +300,13 @@ export default function App() {
             GitHub
           </a>
         )}
+        <IconButton
+          title="版本记录 (Ctrl+Shift+S)"
+          className="version-button"
+          onClick={() => show('versions')}
+        >
+          <History />
+        </IconButton>
         <IconButton
           title="撤销 (Ctrl+Z)"
           disabled={!s.history.past.length || busy}
@@ -314,12 +350,20 @@ export default function App() {
                     void s.output(ext)
                   }}
                 >
-                  {ext === 'sculta' ? <FileCode2 /> : <Box />}
+                  {ext === 'project' ? (
+                    <Folders />
+                  ) : ext === 'sculta' ? (
+                    <FileCode2 />
+                  ) : ext === 'png' || ext === 'transparent' ? (
+                    <ImageIcon />
+                  ) : (
+                    <Box />
+                  )}
                   <span>
                     {name}
                     <small>{detail}</small>
                   </span>
-                  <kbd>.{ext}</kbd>
+                  <kbd>.{ext === 'transparent' ? 'png' : ext === 'project' ? 'studio.json' : ext}</kbd>
                 </button>
               ))}
             </div>
@@ -328,6 +372,7 @@ export default function App() {
       </header>
       {drawer && <button className="scrim" aria-label="关闭侧栏" onClick={() => setDrawer('')} />}
       <SceneTree
+        key={s.project}
         parts={s.parts}
         selected={selected}
         pick={s.pick}
@@ -396,7 +441,7 @@ export default function App() {
         <IconButton className="mobile panel-toggle" title="部件属性" onClick={() => setDrawer('right')}>
           <PanelRight />
         </IconButton>
-        <Composer s={s} />
+        <Composer s={s} key={s.project} />
         {s.notice && !s.error && (
           <div className="notice" role="status">
             {s.notice}
@@ -448,7 +493,20 @@ export default function App() {
           快捷键
         </button>
       </footer>
-      {dialog && (
+      {(dialog === 'library' || dialog === 'versions') && (
+        <LibraryDialog
+          s={s}
+          initial={dialog}
+          close={closeDialog}
+          opened={() => {
+            show('')
+            pose('iso')
+            open('')
+            setDrawer('')
+          }}
+        />
+      )}
+      {(dialog === 'code' || dialog === 'keys') && (
         <div className="overlay">
           <div role="dialog" aria-modal="true" className={'modal ' + dialog}>
             <div className="split">

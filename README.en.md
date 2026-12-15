@@ -96,8 +96,9 @@ Drag to orbit, right-drag to pan and scroll to zoom. Double-click to focus. On n
 | Duplicate, delete | `Ctrl + D`, `Delete` |
 | Undo, redo | `Ctrl + Z`, `Ctrl + Shift + Z` |
 | Download source, apply script | `Ctrl + S`, `Ctrl + Enter` |
+| Save or restore versions | `Ctrl + Shift + S` |
 
-Use the project menu to start a scene, open a local `.sculta` file or switch examples.
+Use the project menu to start a scene, open a local `.sculta` or `.studio.json` file or switch examples.
 
 | Script | Parts | Try |
 | --- | ---: | --- |
@@ -139,11 +140,15 @@ Press `Enter` to send or `Shift + Enter` for a new line. Studio checks each repl
 
 | Goal | Choose **导出** (Export) |
 | --- | --- |
-| Keep editing or version the script | **.sculta** (`Ctrl + S`) includes hidden parts. Reopening shows every part. |
+| Move between browsers or from the playground to your computer | **Studio 项目** saves a `.studio.json` file with source, transforms, materials and visibility. It excludes versions and conversations. |
+| Share a picture | **场景图片** or **透明 PNG** frames all visible parts from the current angle at 2400 × 1800 without grid, outlines or handles. |
+| Track a script in Git | **.sculta** (`Ctrl + S`) includes hidden parts. Reopening shows every part. |
 | Continue in Blender | **GLB** preserves groups and materials. Use File → Import → glTF 2.0, then switch to Material Preview. |
 | Exchange geometry or prepare for print | **OBJ, STL, 3MF or STEP**. STEP contains faceted geometry. Check units, intersections and wall thickness before printing. |
 
-Only visible parts appear in model exports. Autosave keeps one scene per browser and origin. Switching projects replaces that slot. Undo holds up to 50 steps in the current page. **Download your script before switching projects.**
+Only visible parts appear in model exports. Click the project name → **我的项目** to find, switch or duplicate projects. Press `Ctrl + Shift + S` to name a version. Restoring one backs up your current work first. Each project retains the latest 20 automatic snapshots and every named version until you remove it. The 50-step undo history resets when switching projects.
+
+Projects live in IndexedDB in your current browser. The playground and local server have separate libraries. Clearing site data or leaving private browsing can remove these saves. **Download a project file for any work you want to keep.**
 
 ## Contributing
 

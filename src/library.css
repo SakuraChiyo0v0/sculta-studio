@@ -1,0 +1,290 @@
+.shelf {
+  margin: auto;
+  width: min(820px, 95vw);
+  max-height: min(690px, 92dvh);
+  padding: 0;
+  background: white;
+  color: inherit;
+  border: 1px solid #dcdfeb;
+  border-radius: 17px;
+  overflow: hidden;
+  box-shadow: 0 26px 100px #25254238;
+}
+.shelf[open] {
+  display: flex;
+  flex-direction: column;
+}
+.shelf::backdrop {
+  background: #22263c45;
+  backdrop-filter: blur(3px);
+}
+.shelf-head,
+.shelf-nav,
+.shelf-nav label,
+.shelf-nav form,
+.shelf-card span {
+  display: flex;
+  align-items: center;
+}
+.shelf-head {
+  padding: 12px 18px;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.shelf-head button:not(.icon) {
+  padding: 9px 13px;
+  color: #6a7287;
+  font-size: 14px;
+  font-weight: 550;
+}
+.shelf-head .here:not(.icon) {
+  color: var(--accent);
+  background: var(--tint);
+}
+.shelf-head .icon {
+  margin-left: auto;
+}
+.shelf-nav {
+  padding: 18px 23px 12px;
+}
+.shelf-nav,
+.shelf-nav form {
+  width: 100%;
+  gap: 12px;
+}
+.shelf-nav label {
+  border-radius: 9px;
+  background: var(--surface);
+  height: 36px;
+  padding: 0 12px;
+  flex: 1;
+  min-width: 0;
+  gap: 9px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.shelf-nav label:focus-within {
+  border-color: #7772e9;
+}
+.shelf-nav input:focus-visible {
+  outline: none;
+}
+.shelf-nav input {
+  outline: none;
+  flex: 1;
+  min-width: 0;
+  color: #2c3044;
+}
+.shelf-nav button {
+  height: 36px;
+  padding: 0 14px;
+  flex: none;
+}
+.shelf-body {
+  flex: 0 1 auto;
+  min-height: min(252px, max(78px, calc(92dvh - 192px)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 23px 20px;
+}
+.shelf-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.shelf-list article {
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  position: relative;
+}
+.shelf-list article:hover,
+.shelf-list .current {
+  border-color: #9491ff;
+  box-shadow: 0 2px 8px #37338814;
+}
+.shelf-card {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 0 0 12px;
+}
+.shelf-card:hover:not(:disabled) {
+  background: white;
+}
+.miniature {
+  aspect-ratio: 32 / 21;
+  background: #f3f4fa;
+  position: relative;
+  border-radius: 10px 10px 0 0;
+  display: grid;
+  place-items: center;
+  color: #9098ab;
+  overflow: hidden;
+}
+.miniature img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.miniature small {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  font-size: 10px;
+  background: #ffffffed;
+  color: var(--muted);
+  padding: 4px 7px;
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+.current small {
+  color: white;
+  background: var(--accent);
+}
+.shelf-card strong,
+.shelf-card span {
+  margin: 11px 36px 0 13px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.shelf-card strong {
+  display: block;
+}
+.shelf-card span {
+  margin: 7px 5px 0 13px;
+  color: var(--muted);
+  font-size: 11px;
+  gap: 5px;
+}
+.shelf-card span svg {
+  width: 13px;
+  height: 13px;
+}
+.shelf-actions {
+  position: absolute;
+  right: 6px;
+  bottom: 27px;
+}
+.shelf-actions .menu {
+  bottom: calc(100% + 2px);
+  top: auto;
+  left: auto;
+  right: 0;
+  width: 145px;
+  z-index: 3;
+}
+.shelf-actions .menu button {
+  font-size: 12px;
+  padding: 8px;
+}
+.shelf-actions .menu .destructive,
+.shelf-actions .menu .destructive svg {
+  color: #c94450;
+}
+.shelf-body .empty {
+  min-height: 185px;
+  height: auto;
+}
+.shelf-foot {
+  overflow-wrap: anywhere;
+  padding: 14px 23px;
+  color: var(--muted);
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 700px) {
+  .shelf-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .shelf-head {
+    padding: 10px;
+  }
+  .shelf-nav,
+  .shelf-foot {
+    padding: 12px;
+  }
+  .shelf-body {
+    min-height: min(191px, max(78px, calc(92dvh - 192px)));
+    padding: 4px 12px 14px;
+  }
+  .shelf-head button:not(.icon) {
+    padding: 8px;
+  }
+  .shelf-actions {
+    right: 2px;
+    bottom: 24px;
+  }
+  .shelf-card span {
+    font-size: 10px;
+    margin: 7px 0 0 7px;
+  }
+  .shelf-card strong {
+    font-size: 12px;
+    margin: 10px 30px 0 8px;
+  }
+  .shelf-actions .menu {
+    width: 126px;
+    bottom: 21px;
+    padding: 3px;
+  }
+  .shelf-actions .menu button {
+    padding: 6px;
+  }
+  .shelf-nav button {
+    padding: 0 10px;
+  }
+  .shelf-nav label {
+    padding: 0 9px;
+  }
+  .shelf-nav input {
+    font-size: 12px;
+  }
+  .shelf-nav input::placeholder {
+    font-size: 11px;
+  }
+  .shelf-nav label,
+  .shelf-nav,
+  .shelf-nav form {
+    gap: 6px;
+  }
+}
+@media (max-width: 700px) {
+  .version-button {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .shelf-list {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 430px) {
+  .shelf-foot {
+    display: none;
+  }
+  .shelf-head,
+  .shelf-nav {
+    padding: 6px 12px;
+  }
+  .shelf-body {
+    min-height: 0;
+  }
+}
+.storage-warning {
+  display: none;
+}
+@media (max-width: 985px) {
+  .storage-warning {
+    display: flex;
+    color: #cc5335;
+  }
+}
+@media (max-width: 500px) {
+  .project:has(.storage-warning) strong {
+    max-width: 14vw;
+  }
+}

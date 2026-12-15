@@ -177,7 +177,7 @@ export default function Composer({ s }: { s: Studio }) {
         document.querySelector('.modal.code')
       )
         throw Error('场景已变更或正在编辑源码，请确认后重新发送。')
-      if (source !== data.source && !(await now.rewrite(data.source)))
+      if (source !== data.source && !(await now.rewrite(data.source, now.selected, '应用 Codex 修改前')))
         throw Error('未应用修改，原场景已保留。')
       const reply = data.summary || '已应用修改'
       log((list) => [{ query, reply }, ...list].slice(0, 20))

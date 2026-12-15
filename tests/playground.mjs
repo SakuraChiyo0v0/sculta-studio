@@ -73,6 +73,11 @@ try {
   await page.locator('.count').filter({ hasText: '81' }).waitFor()
   await page.getByTitle('tiles', { exact: true }).click()
   await expect(page.getByLabel('色值')).toHaveValue('#F59EB9')
+  await page.getByTitle('版本记录 (Ctrl+Shift+S)').click()
+  await page.getByLabel('版本名称').fill('Playground test')
+  await page.getByText('保存版本', { exact: true }).click()
+  await page.getByTitle('Playground test', { exact: true }).waitFor()
+  await page.getByTitle('关闭项目库').click()
   await page.locator('.export').click()
   const download = page.waitForEvent('download')
   await page.getByText('glTF 二进制').click()
@@ -85,6 +90,11 @@ try {
   await page.locator('.count').filter({ hasText: '917' }).waitFor()
   await page.reload()
   await page.locator('.count').filter({ hasText: '917' }).waitFor()
+  await page.locator('.saved').click()
+  await page.getByTitle('山麓小屋', { exact: true }).click()
+  await page.locator('.count').filter({ hasText: '81' }).waitFor()
+  await page.getByTitle('版本记录 (Ctrl+Shift+S)').click()
+  await page.getByTitle('Playground test', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   assert.deepEqual(
     requests.filter((u) => !u.startsWith(url) || u.includes('/api/')),
@@ -95,7 +105,7 @@ try {
       url +
       ' • ' +
       requests.length +
-      ' requests under the expected base • CLI never contacted • 81 meshes exported • 917 parts restored',
+      ' requests under the expected base • CLI never contacted • 81 meshes exported • 917 parts restored • 2 saved projects • named version retained',
   )
 } finally {
   await browser.close()

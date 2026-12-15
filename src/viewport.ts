@@ -375,6 +375,106 @@ export class Viewport {
     this.controls.update()
     this.frame()
   }
+  // Render without editor chrome. Use an independent orthographic camera
+  // so saved covers include every visible part even when the user is zoomed in.
+  private photograph(width: number, height: number, transparent = false, large = false) {
+    const r = this.renderer
+    const size = r.getSize(new T.Vector2())
+    const ratio = r.getPixelRatio()
+    const hidden = [
+      this.grid,
+      this.outline,
+      this.transform.getHelper(),
+      ...(transparent ? [this.ground] : []),
+    ].filter((o) => o !== undefined)
+    const visible = hidden.map((o) => o.visible)
+    if (!this.meshes.some((m) => m.parent?.visible)) throw Error('请先显示至少一个部件')
+    const image = document.createElement('canvas')
+    image.width = width
+    image.height = height
+    const ctx = image.getContext('2d')!
+    const camera = this.camera.clone()
+    camera.clearViewOffset()
+    const aspect = width / height
+    try {
+      hidden.forEach((o) => (o.visible = false))
+      this.scene.updateMatrixWorld()
+      // Fit in camera space. A transformed local box avoids inspecting every vertex.
+      const bounds = new T.Box3()
+      const local = new T.Matrix4()
+      camera.updateMatrixWorld()
+      for (const mesh of this.meshes) {
+        if (!mesh.parent?.visible) continue
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+        local.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
+        bounds.union(mesh.geometry.boundingBox!.clone().applyMatrix4(local))
+      }
+      const frame = bounds.getSize(new T.Vector3())
+      const half = Math.max(frame.x / aspect, frame.y, 0.00001) * 0.565
+      const center = bounds.getCenter(new T.Vector3()).applyMatrix4(camera.matrixWorld)
+      const len = Math.max(frame.length(), 0.0001)
+      camera.position.copy(center).addScaledVector(camera.getWorldDirection(new T.Vector3()), -len * 3)
+      const screenAspect = large ? aspect : size.x / size.y
+      const vertical = half * Math.max(1, aspect / screenAspect)
+      Object.assign(camera, {
+        zoom: 1,
+        near: len * 0.001,
+        far: len * 100,
+        top: vertical,
+        bottom: -vertical,
+        left: -vertical * screenAspect,
+        right: vertical * screenAspect,
+      })
+      camera.updateProjectionMatrix()
+      if (large) {
+        r.setPixelRatio(1)
+        r.setSize(width, height, false)
+      }
+      r.render(this.scene, camera)
+      const source = r.domElement
+      const cropW = Math.min(source.width, source.height * aspect)
+      const cropH = cropW / aspect
+      if (!transparent) {
+        const gradient = ctx.createLinearGradient(0, 0, 0, height)
+        gradient.addColorStop(0, '#f9faff')
+        gradient.addColorStop(1, '#eceff8')
+        ctx.fillStyle = gradient
+        ctx.fillRect(0, 0, width, height)
+      }
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(
+        source,
+        (source.width - cropW) / 2,
+        (source.height - cropH) / 2,
+        cropW,
+        cropH,
+        0,
+        0,
+        width,
+        height,
+      )
+      return image
+    } finally {
+      hidden.forEach((o, i) => (o.visible = visible[i]))
+      if (large) {
+        r.setSize(size.x, size.y, false)
+        r.setPixelRatio(ratio)
+      }
+      r.render(this.scene, this.camera)
+    }
+  }
+  cover() {
+    return this.photograph(320, 210).toDataURL('image/webp', 0.85)
+  }
+  png(transparent = false) {
+    const canvas = this.photograph(2400, 1800, transparent, true)
+    return new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob)
+        else reject(Error('当前浏览器无法生成 PNG'))
+      }, 'image/png'),
+    )
+  }
   sync(doc: Design, id: string, tool: Tool, grid: boolean) {
     if (this.moving) return
     const select = this.items.get(id)

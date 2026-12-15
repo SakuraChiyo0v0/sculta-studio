@@ -279,14 +279,18 @@ header .icon svg,
   height: 1px;
 }
 .filemenu {
-  min-width: 200px;
+  min-width: 220px;
+}
+.filemenu,
+.exportmenu {
+  max-height: calc(100dvh - 78px);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .exportmenu {
   left: auto;
   right: 0;
-  width: 257px;
-  max-height: 75vh;
-  overflow: auto;
+  width: min(302px, calc(100vw - 22px));
 }
 .exportmenu small {
   padding: 6px 10px;
