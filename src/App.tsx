@@ -31,12 +31,14 @@ import {
   Mouse,
   PanelLeft,
   PanelRight,
+  Github,
 } from 'lucide-react'
 import { design } from './scene'
 import { scenes, useStudio, message } from './Studio'
 import { SceneTree, Inspector, IconButton } from './Panels'
 import type { CameraPose } from './viewport'
 import Composer from './Composer'
+import { playground, repository } from './environment'
 const tools = [
   ['select', '选择 (V)', MousePointer2],
   ['translate', '移动 (G)', Move3d],
@@ -164,7 +166,7 @@ export default function App() {
     <div className={'studio ' + (drawer ? 'show-' + drawer : '')}>
       <header>
         <div className="brand">
-          <img src="/mark.svg" alt="" />
+          <img src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
           <strong>
             Sculta <span>Studio</span>
           </strong>
@@ -177,6 +179,11 @@ export default function App() {
           </button>
           {menu === 'file' && (
             <div className="menu filemenu">
+              {playground && (
+                <a className="github-link" href={repository} target="_blank" rel="noreferrer">
+                  <Github /> GitHub · 查看源码
+                </a>
+              )}
               <button onClick={() => openDoc(scenes[2])}>
                 <FilePlus2 />
                 新建项目
@@ -252,6 +259,18 @@ export default function App() {
           )}
         </span>
         <div className="push" />
+        {playground && (
+          <a
+            href={repository}
+            className="github-link github-top"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="GitHub 源码"
+          >
+            <Github />
+            GitHub
+          </a>
+        )}
         <IconButton
           title="撤销 (Ctrl+Z)"
           disabled={!s.history.past.length || busy}
@@ -415,6 +434,11 @@ export default function App() {
           </button>
         )}
         <div className="push" />
+        {playground && (
+          <a className="license" target="_blank" rel="noreferrer" href="./licenses.txt">
+            开源许可
+          </a>
+        )}
         <span className="tips">
           <Mouse />
           左键旋转 · 右键平移 · 滚轮缩放

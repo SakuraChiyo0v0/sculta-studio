@@ -9,11 +9,18 @@ import {
   ChevronDown,
   LoaderCircle,
   Terminal,
+  CircleHelp,
+  X,
+  ArrowUpRight,
   Undo2,
 } from 'lucide-react'
 import { type Studio, message } from './Studio'
 import { label, type Change } from './scene'
 import { IconButton } from './Panels'
+
+import { localBridge, repository } from './environment'
+import { parseCommand } from './commands'
+import './composer.css'
 
 const blossom = [
   'sakura_trunk = cone(0.157,0.08,2.31,segs=9) | move(4.97,-1.94,1.155) | color(0.4,0.2,0.14) | group("Sakura")',
@@ -36,15 +43,20 @@ export default function Composer({ s }: { s: Studio }) {
     [history, showHistory] = useState(false)
   const [entries, log] = useState<Entry[]>([]),
     [last, setLast] = useState('')
+  const [settings, setup] = useState(false)
+  const [offline, setOffline] = useState(!localBridge)
+  const local = state !== 'ready' || offline
   const consent = useRef(false),
     abort = useRef<AbortController | null>(null),
     current = useRef(s)
   current.current = s
   const check = () =>
-    fetch('/api/codex', { headers: { 'X-Studio': '1' } })
-      .then((r) => r.json())
-      .then((r) => setState(r.state in states ? r.state : 'offline'))
-      .catch(() => setState('offline'))
+    !localBridge
+      ? undefined
+      : fetch('/api/codex', { headers: { 'X-Studio': '1' } })
+          .then((r) => r.json())
+          .then((r) => setState(r.state in states ? r.state : 'offline'))
+          .catch(() => setState('offline'))
   useEffect(() => {
     void check()
     return () => abort.current?.abort()
@@ -52,10 +64,10 @@ export default function Composer({ s }: { s: Studio }) {
   const full = s.model?.items.has('tiles') && s.model.items.has('lawn')
   const tree = s.model?.items.has('sakura')
   const pink = (s.preview.edits.tiles?.color ?? s.model?.items.get('tiles')?.part.color) === '#f59eb9'
-  function color() {
+  function painted(current = pink) {
     const edits = { ...s.doc.edits }
     const palette = full
-      ? pink
+      ? current
         ? {
             tiles: '#d25c3a',
             seams: '#b94828',
@@ -79,13 +91,60 @@ export default function Composer({ s }: { s: Studio }) {
       const p = edits[id] || s.model?.items.get(id)?.part
       if (p && color) edits[id] = { ...p, color } as Change
     }
-    s.commit({ ...s.doc, edits }, full ? 'tiles' : s.selected)
+    return { ...s.doc, edits }
+  }
+  async function addTree(doc = s.doc) {
+    if (tree) {
+      s.setNotice('场景中已有樱花树')
+      return false
+    }
+    return s.apply({ ...doc, source: doc.source.trimEnd() + '\n' + blossom + '\n' }, 'sakura')
+  }
+  async function runLocal(query: string) {
+    const cmd = parseCommand(query, s.parts, s.selected, s.doc.edits, s.model?.unit || 'm')
+    if (!cmd) {
+      setup(true)
+      return
+    }
+    switch (cmd.kind) {
+      case 'roof': {
+        const paintedDoc = painted(!cmd.pink)
+        if (cmd.tree && !tree) {
+          if (!(await addTree(paintedDoc))) return
+        } else s.commit(paintedDoc, 'tiles')
+        break
+      }
+      case 'tree':
+        if (!(await addTree())) return
+        break
+      case 'add':
+        await s.add(cmd.shape)
+        break
+      case 'home':
+        s.view.current?.view('iso')
+        break
+      case 'focus':
+        s.view.current?.focus(s.selected)
+        break
+      case 'undo':
+      case 'redo':
+        s.travel(cmd.kind)
+        break
+      case 'change':
+        s.edit(cmd.value, false, cmd.id)
+        s.pick(cmd.id)
+        break
+    }
+    set('')
+    showHistory(false)
+    setLast('')
+    log((list) => [{ query, reply: '本地指令' }, ...list].slice(0, 20))
   }
   async function send() {
     const query = question.trim()
     if (!query || running || s.busy) return
-    if (state !== 'ready') {
-      setup()
+    if (local || !localBridge) {
+      await runLocal(query)
       return
     }
     if (
@@ -131,17 +190,82 @@ export default function Composer({ s }: { s: Studio }) {
       abort.current = null
     }
   }
-  function setup() {
-    void check()
-    window.alert(
-      '当前状态 · ' +
-        states[state] +
-        '\n\n使用 npm install -g @openai/codex 安装，运行 codex login 登录，再从同一个终端运行 npm run dev 或 npm start。仅支持 127.0.0.1。\n\n发送时 Codex CLI 会将完整脚本、部件名和你的描述提交给模型服务。上方快捷按钮仅在本地执行。',
-    )
-  }
   return (
     <div className="composer">
-      {history && (
+      {settings && (
+        <div className="conversation shortcuts">
+          <div className="split">
+            <b>本地指令</b>
+            <IconButton title="关闭指令说明" onClick={() => setup(false)}>
+              <X />
+            </IconButton>
+          </div>
+          <p>
+            {question.trim() && local
+              ? '没有匹配的指令。选择下面的例子再试一次。'
+              : '选择一句填入输入框，按回车执行。'}
+            这些操作直接在浏览器中完成。
+          </p>
+          <div className="command-list">
+            {[
+              ...(full ? ['把屋顶换成樱花粉', ...(!tree ? ['院子里种一棵樱花树'] : [])] : []),
+              '改成薄荷绿',
+              '颜色 #F59EB9',
+              '向上移动 ' + (s.model?.unit === 'mm' ? '5 毫米' : '0.2 米'),
+              '绕 Z 轴旋转 30 度',
+              '缩放 120%',
+              '添加立方体',
+              '重置视角',
+            ].map((cmd) => (
+              <button
+                key={cmd}
+                onClick={() => {
+                  setOffline(true)
+                  set(cmd)
+                  setup(false)
+                  document.querySelector<HTMLTextAreaElement>('.entry textarea')?.focus()
+                }}
+              >
+                {cmd}
+              </button>
+            ))}
+          </div>
+          {localBridge ? (
+            <>
+              <div className="split">
+                <b>{states[state]}</b>
+                <button onClick={() => void check()}>刷新连接</button>
+              </div>
+              {state === 'ready' ? (
+                <button
+                  className="switch-mode"
+                  onClick={() => {
+                    setOffline(!offline)
+                    setup(false)
+                  }}
+                >
+                  {offline ? '使用 Codex 对话' : '切换到本地指令'}
+                </button>
+              ) : (
+                <p>
+                  运行 <code>npm install -g @openai/codex</code> 并执行 <code>codex login</code>
+                  ，重新启动本机服务。
+                </p>
+              )}
+              <p>主动发送给 Codex 时会提交整份脚本、所选部件名和描述。请勿包含敏感信息。</p>
+            </>
+          ) : (
+            <p>
+              自由对话需要在自己的电脑上运行{' '}
+              <a href={repository + '#接入-codex'} target="_blank" rel="noreferrer">
+                本机版 <ArrowUpRight />
+              </a>
+              。当前页面不会把场景发给模型服务。
+            </p>
+          )}
+        </div>
+      )}
+      {!settings && history && (
         <div className="conversation">
           <div className="split">
             <b>本次会话</b>
@@ -149,7 +273,13 @@ export default function Composer({ s }: { s: Studio }) {
               <ChevronDown />
             </IconButton>
           </div>
-          {!entries.length && <p className="muted">还没有对话。输入描述，让 Codex 修改当前脚本。</p>}
+          {!entries.length && (
+            <p className="muted">
+              {local
+                ? '还没有操作。点击「本地指令」查看示例。'
+                : '还没有对话。输入描述，让 Codex 修改当前脚本。'}
+            </p>
+          )}
           {entries.map(({ query, reply }, i) => (
             <div key={i}>
               <strong>{query}</strong>
@@ -165,18 +295,16 @@ export default function Composer({ s }: { s: Studio }) {
       ) : (
         <div className="suggestions">
           {s.part && (
-            <button title="本地快捷操作 · 无需联网" onClick={color}>
+            <button
+              title="本地快捷操作 · 无需联网"
+              onClick={() => s.commit(painted(), full ? 'tiles' : s.selected)}
+            >
               <Flower2 />
               {full ? (pink ? '屋顶换回陶土红' : '把屋顶换成樱花粉') : '将所选部件改成粉色'}
             </button>
           )}
           {full && !tree ? (
-            <button
-              title="本地快捷操作 · 无需联网"
-              onClick={() =>
-                s.apply({ ...s.doc, source: s.doc.source.trimEnd() + '\n' + blossom + '\n' }, 'sakura')
-              }
-            >
+            <button title="本地快捷操作 · 无需联网" onClick={() => void addTree()}>
               <Trees />
               院子里种一棵樱花树
             </button>
@@ -195,7 +323,13 @@ export default function Composer({ s }: { s: Studio }) {
             rows={1}
             maxLength={3000}
             aria-label="对话"
-            placeholder={running ? 'Codex 正在修改脚本…' : '描述你想对模型做的修改…'}
+            placeholder={
+              running
+                ? 'Codex 正在修改脚本…'
+                : local
+                  ? '输入本地指令，例如「改成薄荷绿」'
+                  : '描述你想对模型做的修改…'
+            }
             value={question}
             disabled={running}
             onChange={(e) => set(e.target.value)}
@@ -208,10 +342,17 @@ export default function Composer({ s }: { s: Studio }) {
           />
         </div>
         <div className="chatbar">
-          <button className="cli" title="连接状态与隐私说明" onClick={setup}>
-            <Terminal />
-            {states[state]}
-            <i className={'dot ' + state} />
+          <button
+            className="cli"
+            title="连接状态与隐私说明"
+            onClick={() => {
+              setup(!settings)
+              showHistory(false)
+            }}
+          >
+            {local ? <CircleHelp /> : <Terminal />}
+            {local ? '本地指令' : states[state]}
+            <i className={'dot ' + (local ? 'ready' : state)} />
           </button>
           {s.part && (
             <span className="context" title={'当前部件 · ' + s.part.id}>
@@ -222,6 +363,7 @@ export default function Composer({ s }: { s: Studio }) {
             title="对话记录"
             active={history}
             onClick={() => {
+              setup(false)
               showHistory(!history)
               setLast('')
             }}
@@ -230,7 +372,7 @@ export default function Composer({ s }: { s: Studio }) {
           </IconButton>
           <IconButton
             className="primary send"
-            title={running ? '停止' : '发送给 Codex'}
+            title={running ? '停止' : local ? '执行指令' : '发送给 Codex'}
             onClick={() =>
               running
                 ? abort.current?.abort()

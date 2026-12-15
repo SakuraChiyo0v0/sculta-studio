@@ -1,5 +1,6 @@
 node_modules/
 dist/
+site/
 .vite/
 test-results/
 playwright-report/

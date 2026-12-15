@@ -1,0 +1,74 @@
+.shortcuts {
+  max-height: min(53vh, 400px);
+  padding: 12px 17px;
+}
+.shortcuts .split button:not(.icon),
+.shortcuts a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.shortcuts p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.75;
+  margin: 6px 0 11px;
+}
+.shortcuts .lucide-arrow-up-right {
+  width: 13px;
+  height: 13px;
+  vertical-align: text-bottom;
+}
+.command-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-bottom: 13px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.command-list button,
+.switch-mode {
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  background: #f8f9fc;
+}
+.command-list button:hover:not(:disabled),
+.switch-mode {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: #d4d0ff;
+}
+.switch-mode {
+  margin-top: 9px;
+}
+.github-link,
+.license {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+  color: #63687d;
+  padding: 8px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.github-link:hover,
+.license:hover {
+  background: var(--surface);
+  color: var(--accent);
+}
+.github-top {
+  margin-right: 9px;
+  font-weight: 550;
+}
+.license {
+  padding: 4px;
+  font-size: 11px;
+}
+@media (max-width: 870px) {
+  .github-top,
+  .license {
+    display: none;
+  }
+}

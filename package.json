@@ -10,11 +10,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:play": "tsc --noEmit && vite build --mode playground",
     "start": "vite preview",
     "test": "tsx --test tests/*.test.ts",
+    "test:play": "node tests/playground.mjs",
     "test:ui": "playwright test"
   },
   "dependencies": {
+    "idb": "8.0.4",
     "lucide-react": "0.548.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -28,6 +31,7 @@
     "@types/react-dom": "19.3.0",
     "@types/three": "0.180.0",
     "@vitejs/plugin-react": "5.2.0",
+    "fake-indexeddb": "6.2.9",
     "prettier": "3.10.3",
     "tsx": "4.23.16",
     "typescript": "5.9.3",
