@@ -1,3 +1,4 @@
+import { presetLighting } from '../src/appearance'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { design, type Change } from '../src/scene'
@@ -43,5 +44,27 @@ test('unrecognized formats, unsafe keys and invalid saved values are rejected be
     const raw = { ...doc, edits: { block: entry } }
     assert.throws(() => deserialize(JSON.stringify({ ...JSON.parse(serialize(doc)), design: raw })))
     assert.equal(legacyDesign({ getItem: () => JSON.stringify(raw) }), undefined)
+  }
+})
+test('legacy projects get default lighting, project lighting is validated and round-trips', () => {
+  assert.equal(deserialize(serialize(doc)).lighting, undefined)
+  for (const key of ['daylight', 'studio', 'sunset', 'dusk'] as const) {
+    const next = {
+      ...doc,
+      lighting: { ...presetLighting(key), background: '#c1f2ef', angle: -100, shadows: false },
+    }
+    assert.deepEqual(deserialize(serialize(next)), next)
+    for (const patch of [
+      { preset: 'constructor' },
+      { angle: -181 },
+      { exposure: Infinity },
+      { background: 'url(https://example.org)' },
+    ]) {
+      const invalid = { ...next, lighting: { ...next.lighting, ...patch } }
+      assert.throws(
+        () => deserialize(JSON.stringify({ ...JSON.parse(serialize(doc)), design: invalid })),
+        /光照/,
+      )
+    }
   }
 })

@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from 'react'
 import { Library, legacyDesign, type Entry, type RecordData } from './library'
 import { Vector3 } from 'three'
+import { daylight, sameLighting, type Lighting } from './appearance'
 import { serialize } from './projectFile'
 import cottage from '../examples/hill-lane.sculta?raw'
 import radio from '../examples/radio.sculta?raw'
@@ -139,6 +140,15 @@ export function useStudio() {
       )
         return
       commit(updated, id)
+    }
+  }
+  function relight(lighting: Lighting, temporary = false) {
+    if (lock.current) return
+    const updated = { ...doc, lighting }
+    if (temporary) setDraft({ doc: updated, id: selected })
+    else {
+      setDraft(undefined)
+      if (!sameLighting(doc.lighting ?? daylight, lighting)) commit(updated)
     }
   }
   const mover = useRef(edit)
@@ -375,6 +385,7 @@ export function useStudio() {
     travel,
     commit,
     edit,
+    relight,
     apply,
     hide,
     rewrite,

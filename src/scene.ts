@@ -1,3 +1,4 @@
+import type { Lighting } from './appearance'
 export type Vec = [number, number, number]
 export type Change = {
   position: Vec
@@ -8,7 +9,13 @@ export type Change = {
   rough: number
 }
 export type Part = Change & { id: string; group: string; triangles: number; vertices: number; size: Vec }
-export type Design = { title: string; source: string; edits: Record<string, Change>; hidden: string[] }
+export type Design = {
+  title: string
+  source: string
+  edits: Record<string, Change>
+  hidden: string[]
+  lighting?: Lighting
+}
 export const design = (source: string, title: string): Design => ({
   source,
   title,

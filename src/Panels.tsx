@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef, type ReactNode, type CSSProperties } from 'react'
 import {
   Box,
+  Sun,
+  SlidersHorizontal,
   ChevronDown,
   ChevronRight,
   Eye,
@@ -22,6 +24,8 @@ import {
 } from 'lucide-react'
 import { label, shapes, names, type Part, type Vec, type Shape, type Change } from './scene'
 import { type Unit } from './engine/compile'
+import type { Lighting } from './appearance'
+import { AppearancePanel, MaterialPicker } from './AppearancePanel'
 
 export function IconButton({
   title,
@@ -367,6 +371,8 @@ function NumberField({
 const colors = ['#F6E5C1', '#DD9C62', '#D3543C', '#F5A8BE', '#8BA878', '#498D99', '#6C7EE1', '#41465D']
 type Edit = (v: Change, preview?: boolean) => void
 type InspectProps = {
+  lighting: Lighting
+  relight: (value: Lighting, preview?: boolean) => void
   part: Part | undefined
   value: Change | undefined
   unit: Unit
@@ -375,18 +381,43 @@ type InspectProps = {
   focus: () => void
   copy: () => void
 }
-export function Inspector({ part: p, value: v, unit, edit, remove, focus, copy }: InspectProps) {
+export function Inspector({
+  part: p,
+  value: v,
+  unit,
+  edit,
+  remove,
+  focus,
+  copy,
+  lighting,
+  relight,
+}: InspectProps) {
+  const [environment, setEnvironment] = useState(false)
+  const side = useRef<HTMLElement>(null)
+  function tab(env: boolean) {
+    setEnvironment(env)
+    if (side.current) side.current.scrollTop = 0
+  }
   const [hex, setHex] = useState('')
   useEffect(() => setHex(v?.color.toUpperCase() || ''), [v?.color, p?.id])
   return (
-    <aside className="right side">
-      <div className="side-top">
-        <b>属性</b>
+    <aside className="right side" ref={side}>
+      <div className="side-top inspector-tabs">
+        <button aria-pressed={!environment} onClick={() => tab(false)}>
+          <SlidersHorizontal />
+          属性
+        </button>
+        <button aria-pressed={environment} onClick={() => tab(true)}>
+          <Sun />
+          环境
+        </button>
         <IconButton title="聚焦所选部件 (F)" disabled={!p} onClick={focus}>
           <Focus />
         </IconButton>
       </div>
-      {!p || !v ? (
+      {environment ? (
+        <AppearancePanel value={lighting} change={relight} />
+      ) : !p || !v ? (
         <div className="empty">
           <Box size={35} />
           <b>未选中部件</b>
@@ -442,6 +473,7 @@ export function Inspector({ part: p, value: v, unit, edit, remove, focus, copy }
             reset={() => edit({ ...v, color: p.color, rough: p.rough, metal: p.metal })}
           >
             <div className="field">
+              <MaterialPicker value={v} apply={edit} />
               <div className="fieldlabel">基础色</div>
               <div className="colorfield">
                 <label className="picker" style={{ background: v.color }}>

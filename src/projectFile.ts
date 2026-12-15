@@ -1,3 +1,4 @@
+import { readLighting } from './appearance'
 import { design, type Design, type Vec, type Change } from './scene'
 
 // A portable project is a single editable document. Do not serialize database
@@ -53,6 +54,7 @@ export function readDesign(value: unknown): Design {
     if (!validId(id)) throw Error('项目包含不支持的部件名。')
     doc.edits[id] = readChange(entry)
   }
+  if (value.lighting !== undefined) doc.lighting = readLighting(value.lighting)
   doc.hidden = [...new Set(value.hidden)]
   return doc
 }

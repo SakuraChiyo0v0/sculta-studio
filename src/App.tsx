@@ -37,6 +37,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react'
 import { design } from './scene'
+import { daylight } from './appearance'
 import { importFile } from './projectFile'
 import { scenes, useStudio, message } from './Studio'
 import { SceneTree, Inspector, IconButton } from './Panels'
@@ -52,7 +53,7 @@ const tools = [
 ] as const
 const views = { iso: '轴测视图', front: '正视图', right: '右视图', top: '顶视图' }
 const exports = [
-  ['project', 'Studio 项目', '变换、材质与显隐状态'],
+  ['project', 'Studio 项目', '变换、材质、显隐和环境'],
   ['sculta', 'Sculta 源码', '全部部件 · 可继续编辑'],
   ['png', '场景图片', '2400 × 1800 · 无网格'],
   ['transparent', '透明 PNG', '2400 × 1800 · 透明背景'],
@@ -450,6 +451,8 @@ export default function App() {
         {!dialog && error}
       </main>
       <Inspector
+        lighting={s.preview.lighting ?? daylight}
+        relight={s.relight}
         part={part}
         value={s.value}
         unit={model?.unit || 'm'}

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { lights, daylight, type Lighting, sameLighting } from './appearance'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
@@ -127,6 +129,9 @@ export class Viewport {
     new T.PlaneGeometry(1, 1),
     new T.ShadowMaterial({ opacity: 0.17, color: 0x483927 }),
   )
+  private sky = new T.HemisphereLight()
+  private reflection?: T.WebGLRenderTarget
+  private lighting = daylight
   private key = new T.DirectionalLight(0xffead1, 2.25)
   private fill = new T.DirectionalLight(0xfff6e5, 0.79)
   private bounds = new T.Box3()
@@ -180,16 +185,24 @@ export class Viewport {
     this.transform.addEventListener('mouseUp', () => this.onMove(true))
     this.transform.addEventListener('change', this.frame)
     scene.add(this.transform.getHelper())
+    // A small studio reflection map is generated locally and shared by all
+    // materials. Metals otherwise reflect only the two small direct lights.
+    if (r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float')) {
+      const room = new RoomEnvironment()
+      const pmrem = new T.PMREMGenerator(r)
+      try {
+        this.reflection = pmrem.fromScene(room, 0.025, 0.1, 100, { size: 128 })
+        scene.environment = this.reflection.texture
+        scene.environmentRotation.x = Math.PI / 2
+      } finally {
+        room.dispose()
+        pmrem.dispose()
+      }
+    }
     this.key.castShadow = true
     this.key.shadow.mapSize.set(2048, 2048)
     this.key.shadow.bias = -0.00012
-    scene.add(
-      new T.HemisphereLight(0xf2f7ff, 0xffe0bd, 1.96),
-      this.key,
-      this.key.target,
-      this.fill,
-      this.fill.target,
-    )
+    scene.add(this.sky, this.key, this.key.target, this.fill, this.fill.target)
     this.ground.receiveShadow = true
     scene.add(this.ground)
     canvas.addEventListener('pointerdown', this.begin)
@@ -330,10 +343,48 @@ export class Viewport {
     this.grid.material.depthWrite = false
     this.grid.visible = this.visibleGrid
     this.scene.add(this.grid)
+    this.illuminate(this.lighting)
+  }
+  private illuminate(value: Lighting) {
+    const { preset, angle, height, exposure, shadows, background } = value
+    const tone = lights[preset]
+    const center = this.bounds.getCenter(new T.Vector3())
+    const len = Math.max(0.0001, this.bounds.getSize(new T.Vector3()).length())
+    const a = T.MathUtils.degToRad(angle),
+      elev = T.MathUtils.degToRad(height)
+    this.lighting = value
+    this.el.style.background =
+      background || 'linear-gradient(180deg, ' + tone.top + ', ' + tone.base + ')'
+    this.el.classList.toggle(
+      'dark-backdrop',
+      background
+        ? new T.Color(background).getHSL({ h: 0, s: 0, l: 0 }, T.SRGBColorSpace).l < 0.47
+        : preset === 'dusk',
+    )
+    this.scene.environmentIntensity = tone.reflection
+    this.scene.environmentRotation.z = a
+    this.renderer.toneMappingExposure = exposure
+    this.sky.color.setHex(tone.sky)
+    this.sky.groundColor.setHex(tone.bounce)
+    this.sky.intensity = tone.ambient + (this.reflection ? 0 : tone.reflection)
+    this.key.color.setHex(tone.sun)
+    this.key.intensity = tone.key
+    this.key.castShadow = shadows
+    this.fill.color.setHex(tone.fill)
+    this.fill.intensity = tone.rim
+    this.ground.visible = shadows
+    this.ground.material.color.set(tone.shadow)
+    this.ground.material.opacity = tone.opacity
     this.key.target.position.copy(center)
     this.fill.target.position.copy(center)
-    this.key.position.set(-0.86, -1.12, 1.8).multiplyScalar(len).add(center)
-    this.fill.position.set(1, 0.3, 0.5).multiplyScalar(len).add(center)
+    this.key.position
+      .set(Math.sin(a) * Math.cos(elev), -Math.cos(a) * Math.cos(elev), Math.sin(elev))
+      .multiplyScalar(len * 2.3)
+      .add(center)
+    this.fill.position
+      .set(-Math.sin(a - 0.53), Math.cos(a - 0.53), 0.48)
+      .multiplyScalar(len)
+      .add(center)
     Object.assign(this.key.shadow.camera, {
       left: -len * 0.6,
       right: len * 0.6,
@@ -436,8 +487,9 @@ export class Viewport {
       const cropH = cropW / aspect
       if (!transparent) {
         const gradient = ctx.createLinearGradient(0, 0, 0, height)
-        gradient.addColorStop(0, '#f9faff')
-        gradient.addColorStop(1, '#eceff8')
+        const { preset, background } = this.lighting
+        gradient.addColorStop(0, background || lights[preset].top)
+        gradient.addColorStop(1, background || lights[preset].base)
         ctx.fillStyle = gradient
         ctx.fillRect(0, 0, width, height)
       }
@@ -477,6 +529,7 @@ export class Viewport {
   }
   sync(doc: Design, id: string, tool: Tool, grid: boolean) {
     if (this.moving) return
+    if (!sameLighting(this.lighting, doc.lighting ?? daylight)) this.illuminate(doc.lighting ?? daylight)
     const select = this.items.get(id)
     const target = select && !doc.hidden.includes(id) ? id : ''
     const changed = target !== this.selected || this.tool !== tool
@@ -540,6 +593,7 @@ export class Viewport {
     cancelAnimationFrame(this.id)
     this.renderer.domElement.remove()
     this.key.shadow.dispose()
+    this.reflection?.dispose()
     release(this.scene)
     this.renderer.dispose()
   }

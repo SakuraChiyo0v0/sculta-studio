@@ -41,6 +41,8 @@ npm start
 
 Open [**127.0.0.1:4173**](http://127.0.0.1:4173/). The **interface is in Chinese**. The editor opens with an editable scene. You can start without an account or API key.
 
+**Materials and lighting in the local build.** Try six materials in **属性** (Properties), then switch to **环境** (Environment) for daylight, sunset, soft studio lighting or dusk. Adjust exposure, direction, shadows and the background. Use local Studio project files to retain lighting settings. The current hosted playground does not preserve those settings. GLB carries surface materials. Lighting affects previews and images.
+
 **Try the demo.** Click the two shortcuts below the viewport, **把屋顶换成樱花粉** (pink roof) and **院子里种一棵樱花树** (add a cherry tree). Drag to orbit, then press `Ctrl + Z` twice to undo. Both shortcuts run locally without AI.
 
 ## Editor tour
