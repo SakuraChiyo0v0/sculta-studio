@@ -12,6 +12,7 @@ import {
   CircleHelp,
   X,
   ArrowUpRight,
+  Cloud,
   Undo2,
 } from 'lucide-react'
 import { type Studio, message } from './Studio'
@@ -20,6 +21,11 @@ import { IconButton } from './Panels'
 
 import { localBridge, repository } from './environment'
 import { parseCommand } from './commands'
+import { ModelDialog } from './ai/ModelDialog'
+import { useReferences } from './ai/references'
+import { ReferenceControls, ReferenceStrip } from './ai/ReferenceStrip'
+import { type ModelSession, requestModel } from './ai/session'
+import type { Provider } from './ai/protocol'
 import './composer.css'
 
 const blossom = [
@@ -29,38 +35,30 @@ const blossom = [
   'sakura_side = icosphere(0.61,subdiv=1) | move(5.48,-2.38,2.52) | color(1,0.68,0.75) | group("Sakura")',
   'sakura_left = icosphere(0.68,subdiv=1) | move(4.38,-1.89,2.37) | color(0.91,0.45,0.59) | group("Sakura")',
 ].join('\n')
-const states = {
-  ready: 'Codex CLI',
-  missing: '未检测到 Codex',
-  login: 'Codex 待登录',
-  offline: '本地模式',
-}
-type Entry = { query: string; reply: string }
-export default function Composer({ s }: { s: Studio }) {
-  const [state, setState] = useState<keyof typeof states>('offline')
+const imageRequest = '请根据参考图，在当前场景中用独立可编辑的部件搭建图中主体，保留原有内容。'
+type Entry = { query: string; reply: string; images?: number }
+export default function Composer({ s, model }: { s: Studio; model: ModelSession }) {
   const [question, set] = useState(''),
     [running, setRunning] = useState(false),
     [history, showHistory] = useState(false)
   const [entries, log] = useState<Entry[]>([]),
     [last, setLast] = useState('')
   const [settings, setup] = useState(false)
-  const [offline, setOffline] = useState(!localBridge)
-  const local = state !== 'ready' || offline
-  const consent = useRef(false),
+  const [dialog, open] = useState<Provider>()
+  const refs = useReferences(s, running)
+  const { pictures } = refs
+  const local = model.provider === 'local'
+  const custom = model.provider === 'openai'
+  const consent = useRef(''),
     abort = useRef<AbortController | null>(null),
     current = useRef(s)
   current.current = s
-  const check = () =>
-    !localBridge
-      ? undefined
-      : fetch('/api/codex', { headers: { 'X-Studio': '1' } })
-          .then((r) => r.json())
-          .then((r) => setState(r.state in states ? r.state : 'offline'))
-          .catch(() => setState('offline'))
-  useEffect(() => {
-    void check()
-    return () => abort.current?.abort()
-  }, [])
+  useEffect(() => () => abort.current?.abort(), [])
+  function configure(provider: Provider = model.provider) {
+    showHistory(false)
+    setup(false)
+    open(provider)
+  }
   const full = s.model?.items.has('tiles') && s.model.items.has('lawn')
   const tree = s.model?.items.has('sakura')
   const pink = (s.preview.edits.tiles?.color ?? s.model?.items.get('tiles')?.part.color) === '#f59eb9'
@@ -141,50 +139,85 @@ export default function Composer({ s }: { s: Studio }) {
     log((list) => [{ query, reply: '本地指令' }, ...list].slice(0, 20))
   }
   async function send() {
-    const query = question.trim()
-    if (!query || running || s.busy) return
+    const query = question.trim() || (pictures.length ? imageRequest : '')
+    if (!query || running || s.busy || refs.processing || abort.current) return
     if (local || !localBridge) {
+      if (pictures.length) {
+        configure('openai')
+        return
+      }
       await runLocal(query)
       return
     }
+    if (custom && model.needsKey) {
+      configure('openai')
+      return
+    }
+    const target = custom
+      ? model.config.model + ' · ' + model.config.baseURL
+      : '本机 Codex CLI 配置的模型服务'
+    const scope = target + (custom ? model.config.protocol : '')
     if (
-      !consent.current &&
+      (pictures.length || consent.current !== scope) &&
       !window.confirm(
-        '本次页面会话将通过本机 Codex CLI 向模型服务发送当前完整脚本、所选部件名和你的描述，可能计入账号用量。请勿提交敏感内容。继续吗？',
+        '发送至 ' +
+          target +
+          '？\n\n将提交当前完整脚本、所选部件名、你的描述' +
+          (pictures.length ? '和 ' + pictures.length + ' 张参考图' : '') +
+          '，可能计入账号用量。请确认不含敏感信息。' +
+          (pictures.length ? '' : '本页后续纯文字请求将使用同一服务。'),
       )
     )
       return
-    consent.current = true
+    if (!pictures.length) consent.current = scope
     const source = s.source()
+    const controller = new AbortController()
+    abort.current = controller
+    s.setError('')
     setRunning(true)
     setLast('')
     showHistory(false)
-    abort.current = new AbortController()
+    setup(false)
     try {
-      const r = await fetch('/api/codex', {
-        method: 'POST',
-        headers: { 'X-Studio': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source, request: query, selected: s.selected }),
-        signal: abort.current.signal,
-      })
-      const data = await r.json()
-      if (!r.ok) throw Error(data.error || 'Codex 请求失败')
+      const result = await requestModel(
+        custom ? 'openai' : 'codex',
+        {
+          request: query,
+          source,
+          selected: s.selected,
+          images: pictures.map((p) => p.url),
+          ...(custom ? { config: model.config } : {}),
+        },
+        controller.signal,
+      )
+      if (controller.signal.aborted) return
       const now = current.current
       if (
         now.doc !== s.doc ||
         now.busy ||
         now.preview !== now.doc ||
-        document.querySelector('.modal.code')
+        document.querySelector('.modal.code,.shelf[open]')
+      ) {
+        throw Error('场景已变更或正在编辑，请确认后重新发送。')
+      }
+      if (typeof result.source !== 'string') throw Error('模型没有返回可用结果。')
+      const changed = source !== result.source
+      if (
+        changed &&
+        !(await now.rewrite(
+          result.source,
+          now.selected,
+          custom ? '应用模型修改前' : '应用 Codex 修改前',
+        ))
       )
-        throw Error('场景已变更或正在编辑源码，请确认后重新发送。')
-      if (source !== data.source && !(await now.rewrite(data.source, now.selected, '应用 Codex 修改前')))
-        throw Error('未应用修改，原场景已保留。')
-      const reply = data.summary || '已应用修改'
-      log((list) => [{ query, reply }, ...list].slice(0, 20))
+        return
+      const reply = result.summary || (changed ? '已应用修改' : '模型没有提出修改')
+      log((list) => [{ query, reply, images: pictures.length }, ...list].slice(0, 20))
       setLast(reply)
       set('')
+      refs.clear()
     } catch (e) {
-      if (!abort.current?.signal.aborted) s.setError(message(e))
+      if (!controller.signal.aborted) s.setError(message(e))
     } finally {
       setRunning(false)
       abort.current = null
@@ -192,6 +225,16 @@ export default function Composer({ s }: { s: Studio }) {
   }
   return (
     <div className="composer">
+      {localBridge && dialog && (
+        <ModelDialog
+          model={model}
+          selected={dialog}
+          close={() => {
+            open(undefined)
+            consent.current = ''
+          }}
+        />
+      )}
       {settings && (
         <div className="conversation shortcuts">
           <div className="split">
@@ -220,7 +263,7 @@ export default function Composer({ s }: { s: Studio }) {
               <button
                 key={cmd}
                 onClick={() => {
-                  setOffline(true)
+                  model.choose('local')
                   set(cmd)
                   setup(false)
                   document.querySelector<HTMLTextAreaElement>('.entry textarea')?.focus()
@@ -231,33 +274,14 @@ export default function Composer({ s }: { s: Studio }) {
             ))}
           </div>
           {localBridge ? (
-            <>
-              <div className="split">
-                <b>{states[state]}</b>
-                <button onClick={() => void check()}>刷新连接</button>
-              </div>
-              {state === 'ready' ? (
-                <button
-                  className="switch-mode"
-                  onClick={() => {
-                    setOffline(!offline)
-                    setup(false)
-                  }}
-                >
-                  {offline ? '使用 Codex 对话' : '切换到本地指令'}
-                </button>
-              ) : (
-                <p>
-                  运行 <code>npm install -g @openai/codex</code> 并执行 <code>codex login</code>
-                  ，重新启动本机服务。
-                </p>
-              )}
-              <p>主动发送给 Codex 时会提交整份脚本、所选部件名和描述。请勿包含敏感信息。</p>
-            </>
+            <div className="split">
+              <span>自由描述和参考图需要模型支持</span>
+              <button onClick={() => configure('openai')}>模型设置</button>
+            </div>
           ) : (
             <p>
               自由对话需要在自己的电脑上运行{' '}
-              <a href={repository + '#接入-codex'} target="_blank" rel="noreferrer">
+              <a href={repository + '#自定义模型和参考图'} target="_blank" rel="noreferrer">
                 本机版 <ArrowUpRight />
               </a>
               。当前页面不会把场景发给模型服务。
@@ -276,19 +300,24 @@ export default function Composer({ s }: { s: Studio }) {
           {!entries.length && (
             <p className="muted">
               {local
-                ? '还没有操作。点击「本地指令」查看示例。'
-                : '还没有对话。输入描述，让 Codex 修改当前脚本。'}
+                ? localBridge
+                  ? '还没有操作。点击问号查看本地指令。'
+                  : '还没有操作。点击「本地指令」查看示例。'
+                : '还没有对话。输入描述，让模型修改当前脚本。'}
             </p>
           )}
-          {entries.map(({ query, reply }, i) => (
+          {entries.map(({ query, reply, images }, i) => (
             <div key={i}>
-              <strong>{query}</strong>
+              <strong>
+                {query}
+                {images ? ' · ' + images + ' 张参考图' : ''}
+              </strong>
               <p>{reply}</p>
             </div>
           ))}
         </div>
       )}
-      {last && !history ? (
+      {pictures.length || refs.dragging || refs.processing ? null : last && !history ? (
         <button className="reply" onClick={() => showHistory(true)}>
           {last}
         </button>
@@ -317,6 +346,7 @@ export default function Composer({ s }: { s: Studio }) {
         </div>
       )}
       <div className="prompt">
+        {localBridge && <ReferenceStrip refs={refs} local={local} />}
         <div className="entry">
           <Sparkles />
           <textarea
@@ -325,13 +355,15 @@ export default function Composer({ s }: { s: Studio }) {
             aria-label="对话"
             placeholder={
               running
-                ? 'Codex 正在修改脚本…'
-                : local
-                  ? '输入本地指令，例如「改成薄荷绿」'
-                  : '描述你想对模型做的修改…'
+                ? model.name + ' 正在处理…'
+                : pictures.length
+                  ? imageRequest
+                  : local
+                    ? '输入本地指令，例如「改成薄荷绿」'
+                    : '描述想做的修改，或粘贴参考图…'
             }
             value={question}
-            disabled={running}
+            disabled={running || refs.processing}
             onChange={(e) => set(e.target.value)}
             onKeyDown={(e) => {
               if (!e.nativeEvent.isComposing && e.key === 'Enter' && !e.shiftKey) {
@@ -344,52 +376,87 @@ export default function Composer({ s }: { s: Studio }) {
         <div className="chatbar">
           <button
             className="cli"
-            title="连接状态与隐私说明"
+            disabled={running}
+            title={localBridge ? '模型设置' : '连接状态与隐私说明'}
+            aria-label={localBridge ? '模型设置 · ' + model.name : '本地指令'}
             onClick={() => {
-              setup(!settings)
-              showHistory(false)
+              if (localBridge) configure()
+              else {
+                setup(!settings)
+                showHistory(false)
+              }
             }}
           >
-            {local ? <CircleHelp /> : <Terminal />}
-            {local ? '本地指令' : states[state]}
-            <i className={'dot ' + (local ? 'ready' : state)} />
+            {custom ? <Cloud /> : local ? <CircleHelp /> : <Terminal />}
+            <span>{model.name}</span>
+            {custom && model.needsKey ? <small>待填密钥</small> : !custom && <i className="dot ready" />}
+            {localBridge && <ChevronDown />}
           </button>
           {s.part && (
             <span className="context" title={'当前部件 · ' + s.part.id}>
               @ {label(s.part.id)}
             </span>
           )}
-          <IconButton
-            title="对话记录"
-            active={history}
-            onClick={() => {
-              setup(false)
-              showHistory(!history)
-              setLast('')
-            }}
-          >
-            <History />
-          </IconButton>
-          <IconButton
-            className="primary send"
-            title={running ? '停止' : local ? '执行指令' : '发送给 Codex'}
-            onClick={() =>
-              running
-                ? abort.current?.abort()
-                : question.trim()
-                  ? void send()
-                  : document.querySelector<HTMLTextAreaElement>('.entry textarea')?.focus()
-            }
-          >
-            {running ? (
+          <div className="chat-actions">
+            {localBridge && (
               <>
-                <LoaderCircle className="spin" />
-                <Square size={10} />
+                <ReferenceControls refs={refs} />
+                <IconButton
+                  title="本地指令说明"
+                  disabled={running}
+                  active={settings}
+                  onClick={() => {
+                    setup(!settings)
+                    showHistory(false)
+                  }}
+                >
+                  <CircleHelp />
+                </IconButton>
               </>
-            ) : (
-              <ArrowUp />
             )}
-          </IconButton>
+            <IconButton
+              title="对话记录"
+              active={history}
+              onClick={() => {
+                setup(false)
+                showHistory(!history)
+                setLast('')
+              }}
+            >
+              <History />
+            </IconButton>
+            <IconButton
+              className="primary send"
+              title={
+                running
+                  ? '停止'
+                  : (pictures.length && local) || (custom && model.needsKey)
+                    ? '选择模型'
+                    : local
+                      ? '执行指令'
+                      : custom
+                        ? '发送给模型'
+                        : '发送给 Codex'
+              }
+              disabled={refs.processing || (!running && !!s.busy)}
+              onClick={() =>
+                running
+                  ? abort.current?.abort()
+                  : question.trim() || pictures.length
+                    ? void send()
+                    : document.querySelector<HTMLTextAreaElement>('.entry textarea')?.focus()
+              }
+            >
+              {running ? (
+                <>
+                  <LoaderCircle className="spin" />
+                  <Square size={10} />
+                </>
+              ) : (
+                <ArrowUp />
+              )}
+            </IconButton>
+          </div>
         </div>
       </div>
     </div>

@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises'
 
 const start = async (page: Page) => {
   await page.goto('/')
+  // The initial model compiles in a worker before the first save can start.
+  await page.locator('.engine').getByText('就绪', { exact: true }).waitFor({ state: 'attached' })
   await expect(page.locator('.saved')).toHaveText('已保存到本机')
 }
 async function version(p: Page, name: string) {
@@ -44,6 +46,7 @@ test('migrates the old autosave without editing it, saves manual versions, resto
   await p.getByLabel('搜索项目').fill('旧')
   await expect(p.locator('.shelf-card')).toHaveCount(1)
   await p.getByTitle('旧存档', { exact: true }).click()
+  await p.getByRole('dialog', { name: '本机项目库' }).waitFor({ state: 'hidden' })
   await expect(p.locator('.count')).toHaveText('2')
   await expect(p.getByTitle('撤销 (Ctrl+Z)')).toBeDisabled()
   await p.keyboard.press('Control+Shift+s')
@@ -121,11 +124,11 @@ test('blocked storage allows editing and portable project recovery without cloud
   await expect(p.getByLabel('色值')).toHaveValue('#D25C3A')
   p.on('dialog', (d) => d.accept())
   await p
-    .locator('input[type=file]')
+    .getByLabel('导入项目或脚本', { exact: true })
     .setInputFiles({ name: '作品.studio.json', mimeType: 'application/json', buffer })
   await expect(p.getByLabel('色值')).toHaveValue('#F59EB9')
   await expect(p.getByTitle('显示屋脊', { exact: true })).toBeAttached()
-  await p.locator('input[type=file]').setInputFiles({
+  await p.getByLabel('导入项目或脚本', { exact: true }).setInputFiles({
     name: '坏文件.studio.json',
     mimeType: 'application/json',
     buffer: Buffer.from('{'),

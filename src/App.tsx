@@ -43,6 +43,7 @@ import { scenes, useStudio, message } from './Studio'
 import { SceneTree, Inspector, IconButton } from './Panels'
 import type { CameraPose } from './viewport'
 import Composer from './Composer'
+import { useModel } from './ai/session'
 import { LibraryDialog } from './LibraryDialog'
 import { playground, repository } from './environment'
 const tools = [
@@ -78,6 +79,7 @@ const bindings = [
 ]
 export default function App() {
   const s = useStudio()
+  const assistant = useModel()
   const { doc, model, selected, tool, part, view } = s
   const [menu, open] = useState(''),
     [dialog, show] = useState(''),
@@ -123,7 +125,8 @@ export default function App() {
     const keys = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase(),
         mod = e.ctrlKey || e.metaKey
-      if (e.isComposing || busy) return
+      if (e.isComposing || busy || document.querySelector('.model-dialog[open],.reference-zoom[open]'))
+        return
       if (dialog === 'library' || dialog === 'versions') return
       if (dialog) {
         if (key === 'escape') closeDialog()
@@ -260,6 +263,7 @@ export default function App() {
         <input
           hidden
           ref={file}
+          aria-label="导入项目或脚本"
           type="file"
           accept=".sculta,.txt,.studio.json,.json"
           onChange={async (e) => {
@@ -442,7 +446,7 @@ export default function App() {
         <IconButton className="mobile panel-toggle" title="部件属性" onClick={() => setDrawer('right')}>
           <PanelRight />
         </IconButton>
-        <Composer s={s} key={s.project} />
+        <Composer s={s} key={s.project} model={assistant} />
         {s.notice && !s.error && (
           <div className="notice" role="status">
             {s.notice}

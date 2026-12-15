@@ -2,13 +2,14 @@
 
 <p align="center">
   <strong>用鼠标搭建 3D 场景，把改动存成代码。</strong><br>
-  开源的 <a href="https://github.com/wrong-nebula/sculta">Sculta</a> 可视化编辑器。在本地浏览器里建模、改脚本，也能让 Codex 帮忙。
+  开源的 <a href="https://github.com/wrong-nebula/sculta">Sculta</a> 可视化编辑器。在本地浏览器里建模、改脚本，也能把参考图交给 Codex 或自选模型。
 </p>
 
 <p align="center">
   <a href="https://sakurachiyo0v0.github.io/sculta-studio/"><strong>在线试玩 ↗</strong></a> ·
   <a href="#快速开始">本机安装</a> ·
   <a href="#编辑器导览">界面导览</a> ·
+  <a href="#自定义模型和参考图">模型与参考图</a> ·
   <a href="#接入-codex">Codex</a> ·
   <a href="#保存和导出">导出</a> ·
   <a href="README.en.md">English</a>
@@ -25,7 +26,7 @@
 
 ## 快速开始
 
-**[直接打开编辑器 →](https://sakurachiyo0v0.github.io/sculta-studio/)** 无需安装或登录。网页版支持建模、脚本修改和导出。点击「本地指令」查看例子，也可以直接输入「把屋顶换成樱花粉，院子里加一棵樱花树」。这些固定指令只在浏览器里解析。自由对话需要[在本机接入 Codex](#接入-codex)。
+**[直接打开编辑器 →](https://sakurachiyo0v0.github.io/sculta-studio/)** 无需安装或登录。网页版支持建模、脚本修改和导出。点击「本地指令」查看例子，也可以直接输入「把屋顶换成樱花粉，院子里加一棵樱花树」。这些固定指令只在浏览器里解析。自由对话和参考图需要[本机版](#自定义模型和参考图)。
 
 ### 在电脑上运行
 
@@ -110,6 +111,32 @@ npm start
 
 </details>
 
+## 自定义模型和参考图
+
+在[本机编辑器](http://127.0.0.1:4173/)底部点击当前模式，选择 **OpenAI 兼容**。使用自定义接口无需安装 Codex CLI。
+
+1. 选择 **Chat Completions** 或 **Responses**，填写服务商的 Base URL 和 API Key。无需认证的本机服务可以留空密钥。
+2. 点击 **获取模型**，或手动输入模型 ID。需要看图时选支持图片输入的模型。确认面板底部的实际请求地址后，点 **保存并使用**。
+3. 点图片按钮选文件，拖进窗口，或直接粘贴。相机按钮可以附上当前角度的场景截图。点缩略图预览，确认后按 `Enter` 发送。
+
+| 服务 | Base URL 示例 |
+| --- | --- |
+| OpenAI | `https://api.openai.com/v1` |
+| Ollama | `http://127.0.0.1:11434/v1` |
+| LM Studio | `http://127.0.0.1:1234/v1` |
+
+<table><tr>
+<td width="50%"><a href="docs/models.png"><img src="docs/models.png" width="100%" alt="完整编辑器中的模型设置"></a><br><strong>选择协议、服务和模型</strong></td>
+<td width="50%"><a href="docs/reference.png"><img src="docs/reference.png" width="100%" alt="编辑器底部的参考图和文字描述"></a><br><strong>附上场景截图和修改要求</strong></td>
+</tr></table>
+
+例如，附上家具照片，输入「在客厅右侧加一把图中的椅子，椅背、坐垫和椅腿分别建模」。模型根据参考图推测形状、比例与配色，实际尺寸需要你核对。每次最多 4 张 PNG、JPEG 或 WebP，每张不超过 10 MB，浏览器会将长边缩至 1536 像素以内并重新编码成 JPEG。
+
+> [!IMPORTANT]
+> 获取模型列表只访问 `/models`。发送建模请求会将**完整脚本、选中部件名、描述和本次参考图**通过本机后台提交给所选服务，可能产生费用。首次纯文字发送及每次带图发送都要确认。只使用可信服务，公网地址需要 HTTPS。Studio 记住地址、协议和模型 ID，密钥只在当前页面使用，刷新后重新输入。密钥和图片都不会写入项目文件。
+
+接入的模型需要能按提示返回 JSON 修改。编辑器只应用能准确匹配且通过本地编译的修改，可用 `Ctrl + Z` 撤销。失败时保留输入和参考图。在线试玩版不提供模型接入。
+
 ## 接入 Codex
 
 选中一个部件，底部会显示它的名字。你可以直接描述要保留的细节和想做的改动。
@@ -127,12 +154,12 @@ codex login status
 按 `Enter` 发送，`Shift + Enter` 换行。Codex 返回的修改通过匹配检查和本地编译后才会应用，可以撤销。每次请求使用当前脚本作为上下文，历史对话仅供本页回看。
 
 > [!IMPORTANT]
-> 首次发送会弹窗确认。本次页面会话中，每次主动发送都会通过 CLI 向模型服务提交**完整脚本、所选部件名和描述**，可能计入账号用量。请勿发送敏感内容。
+> 首次纯文字发送和每次带图发送会弹窗确认。每次主动发送都会通过 CLI 向模型服务提交**完整脚本、所选部件名、描述和本次参考图**，可能计入账号用量。请勿发送敏感内容。
 
 <details>
 <summary><strong>连接排查与本机服务</strong></summary>
 
-- 点击对话框下方的连接状态可刷新检测。检测只运行 `codex login status`。若未发现 CLI，可将环境变量 `CODEX_BIN` 指向原生 `codex` 或 `codex.exe` 的绝对路径，再启动服务。无需把密钥写入仓库。已在 Windows 上用 Codex CLI 0.171.0 验证。
+- 点击底部的模式名 → Codex CLI → 重新检测。检测只运行 `codex login status`。若未发现 CLI，可将环境变量 `CODEX_BIN` 指向原生 `codex` 或 `codex.exe` 的绝对路径，再启动服务。无需把密钥写入仓库。已在 Windows 上用 Codex CLI 0.171.0 验证。
 - [本机接口](server/codex.ts)由 Vite 开发和预览服务提供。请使用 `127.0.0.1`，不要转发给局域网或公网。单独托管 `dist/` 不提供 Codex 接口。
 - 接口校验来源和输入长度，一次处理一个请求，120 秒超时。CLI 在临时目录运行只读会话，忽略用户配置，禁用 shell 工具、插件、应用和网页搜索。请在保存前检查生成结果。
 
@@ -175,7 +202,7 @@ npm run build:play
 npm run test:play
 ```
 
-单元测试用真实 WASM 检查示例、模型输出、变换和颜色回读、错误恢复及脚本补丁。浏览器测试临时使用 5188 端口，覆盖选择、拖动、撤销、导出、移动布局和接口来源检查。设置 `PW_CHANNEL=chrome` 可使用已安装的 Chrome。自动化测试不会向模型服务发送脚本。
+单元测试用真实 WASM 检查示例、模型输出、变换和颜色回读、错误恢复及脚本补丁。浏览器测试临时使用 5188 端口，覆盖选择、拖动、撤销、导出、移动布局和接口来源检查。设置 `PW_CHANNEL=chrome` 可使用已安装的 Chrome。测试在本机模拟模型服务，不调用外部付费模型。
 
 `build:play` 生成纯静态的 `site/`，使用相对资源路径并移除本机 CLI 请求。用 `test:play` 在子路径下验证网页或设置 `PLAYGROUND_URL` 测试已发布的地址。
 

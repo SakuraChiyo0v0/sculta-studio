@@ -2,13 +2,14 @@
 
 <p align="center">
   <strong>Move a part in 3D. Open the script and see the line you just wrote.</strong><br>
-  An open-source visual editor for <a href="https://github.com/wrong-nebula/sculta">Sculta</a>. Model and export locally in your browser, with optional Codex assistance.
+  An open-source visual editor for <a href="https://github.com/wrong-nebula/sculta">Sculta</a>. Model and export locally in your browser, with optional visual references, Codex or your own compatible model.
 </p>
 
 <p align="center">
   <a href="https://sakurachiyo0v0.github.io/sculta-studio/"><strong>Try it online ↗</strong></a> ·
   <a href="#quick-start">Install</a> ·
   <a href="#editor-tour">Tour</a> ·
+  <a href="#custom-models-and-reference-images">Models &amp; images</a> ·
   <a href="#connect-codex">Codex</a> ·
   <a href="#save-and-export">Export</a> ·
   <a href="README.md">简体中文</a>
@@ -25,7 +26,7 @@
 
 ## Quick start
 
-**[Open the playground →](https://sakurachiyo0v0.github.io/sculta-studio/)** No install or account required. Build, edit scripts and export in the browser. Click **本地指令** for built-in commands or paste **把屋顶换成樱花粉，院子里加一棵樱花树** to try both edits at once. Commands run on your device. Free-form prompts require the [local Codex integration](#connect-codex).
+**[Open the playground →](https://sakurachiyo0v0.github.io/sculta-studio/)** No install or account required. Build, edit scripts and export in the browser. Click **本地指令** for built-in commands or paste **把屋顶换成樱花粉，院子里加一棵樱花树** to try both edits at once. Commands run on your device. Free-form prompts and image inputs require the [local editor](#custom-models-and-reference-images).
 
 ### Run locally
 
@@ -110,6 +111,32 @@ Use the project menu to start a scene, open a local `.sculta` or `.studio.json` 
 
 </details>
 
+## Custom models and reference images
+
+In the [local editor](http://127.0.0.1:4173/), click the mode at the bottom and choose **OpenAI 兼容**. Custom endpoints work without Codex CLI.
+
+1. Choose **Chat Completions** or **Responses** and enter your provider’s Base URL and API key. Leave the key empty for a local service without authentication.
+2. Click **获取模型** to list models or enter a model ID manually. Choose a vision model for images. Check the displayed endpoint and click **保存并使用**.
+3. Use the image button, drag files into the window or paste from the clipboard. The camera button captures the scene from the current angle. Click a thumbnail to preview it, then press `Enter` to send.
+
+| Service | Example Base URL |
+| --- | --- |
+| OpenAI | `https://api.openai.com/v1` |
+| Ollama | `http://127.0.0.1:11434/v1` |
+| LM Studio | `http://127.0.0.1:1234/v1` |
+
+<table><tr>
+<td width="50%"><a href="docs/models.png"><img src="docs/models.png" width="100%" alt="Model settings over the full editor"></a><br><strong>Pick a protocol, endpoint and model</strong></td>
+<td width="50%"><a href="docs/reference.png"><img src="docs/reference.png" width="100%" alt="Reference image and prompt inside the editor"></a><br><strong>Attach a scene snapshot to a prompt</strong></td>
+</tr></table>
+
+Try attaching a photo and asking “Place a chair like this on the right of the living room. Make the backrest, cushion and legs separate parts.” The model estimates shapes, proportions and colors. Verify dimensions yourself. Attach up to four PNG, JPEG or WebP images, 10 MB each. The browser limits the long edge to 1536 pixels and re-encodes the pixels as JPEG.
+
+> [!IMPORTANT]
+> Model discovery only calls `/models`. Sending a modeling request passes **the complete script, selected part name, prompt and attached images** through your local server to the chosen service. Usage charges may apply. Studio asks before the first text request and every image request. Use trusted providers and HTTPS for public endpoints. Studio remembers the URL, protocol and model ID. Re-enter your key after a reload. Keys and images stay out of project files.
+
+The model must follow instructions to return JSON edits. Only unambiguous changes that compile locally are applied. Undo with `Ctrl + Z`. Failed requests retain the draft and images. The public playground has no model connection.
+
 ## Connect Codex
 
 The composer labels the selected part. Try a request like this.
@@ -127,12 +154,12 @@ codex login status
 Press `Enter` to send or `Shift + Enter` for a new line. Studio checks each replacement and compiles the result locally before applying it. You can undo the change. Each request uses the current script as context. Conversation history is for on-screen reference only.
 
 > [!IMPORTANT]
-> Studio asks for confirmation on the first send in each page session. Each message you send submits **the full script, selected part name and request** to the model service through your CLI. Account usage may apply. Keep sensitive material out of the script and prompt.
+> Studio asks before the first text request and every image request. Each message submits **the full script, selected part name, request and any attached references** to the model service through your CLI. Account usage may apply. Keep sensitive material out of the script and prompt.
 
 <details>
 <summary><strong>Connection and local service details</strong></summary>
 
-- Click the connection indicator to rerun `codex login status`. If detection fails, set `CODEX_BIN` to the absolute path of the native `codex` or `codex.exe` executable and restart Studio. Keep credentials out of the repository. Tested with Codex CLI 0.171.0 on Windows.
+- Choose the current mode → Codex CLI → 重新检测 to rerun `codex login status`. If detection fails, set `CODEX_BIN` to the absolute path of the native `codex` or `codex.exe` executable and restart Studio. Keep credentials out of the repository. Tested with Codex CLI 0.171.0 on Windows.
 - Vite runs the [local endpoint](server/codex.ts) in development and preview. Use `127.0.0.1` and keep the service off public and shared networks. Serving only the static `dist/` directory omits the CLI endpoint.
 - The endpoint checks origin and input size, handles one request at a time and times out after 120 seconds. The CLI runs in a temporary directory with a read-only sandbox, ignoring user configuration and disabling shell tools, apps, plugins and web search. Review generated changes before saving.
 
@@ -175,7 +202,7 @@ npm run build:play
 npm run test:play
 ```
 
-The unit tests run real WASM. Browser tests temporarily use port 5188. Set `PW_CHANNEL=chrome` to use installed Chrome. The automated tests do not send scripts to a model service.
+The unit tests run real WASM. Browser tests temporarily use port 5188. Set `PW_CHANNEL=chrome` to use installed Chrome. The tests use a local mock provider and never contact a paid model.
 
 `build:play` creates a static `site/` directory with relative asset URLs and no CLI requests. Use `test:play` to verify a subdirectory deployment or set `PLAYGROUND_URL` to check an existing site.
 

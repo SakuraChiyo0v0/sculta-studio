@@ -515,6 +515,9 @@ export class Viewport {
       r.render(this.scene, this.camera)
     }
   }
+  reference() {
+    return this.photograph(1280, 960, false, true)
+  }
   cover() {
     return this.photograph(320, 210).toDataURL('image/webp', 0.85)
   }
