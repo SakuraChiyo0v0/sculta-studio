@@ -1,14 +1,30 @@
-# Sculta Studio
+<h1 align="center"><img src="public/mark.svg" width="34" height="34" alt=""> Sculta Studio</h1>
 
-A local 3D editor for [Sculta](https://github.com/wrong-nebula/sculta). Pick and transform parts in Three.js, edit the same scene as Sculta-Pipe, or ask the optional Codex CLI to change the script. The interface is in Chinese.
+<p align="center">
+  <strong>用鼠标搭建 3D 场景，把改动存成代码。</strong><br>
+  开源的 <a href="https://github.com/wrong-nebula/sculta">Sculta</a> 可视化编辑器。在本地浏览器里建模、改脚本，也能让 Codex 帮忙。
+</p>
 
-在浏览器里搭一座小屋。可以用鼠标挪动窗户，打开代码看它变成了什么，也可以让 Codex 在庭院里添一张长椅。
+<p align="center">
+  <a href="#快速开始"><strong>快速开始</strong></a> ·
+  <a href="#编辑器导览">界面导览</a> ·
+  <a href="#接入-codex">Codex</a> ·
+  <a href="#保存和导出">导出</a> ·
+  <a href="README.en.md">English</a>
+</p>
 
-![山麓小屋在 Sculta Studio 中的实际编辑界面](docs/studio.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/studio.png">
+    <img src="docs/editor.webp" width="100%" alt="Sculta Studio 完整操作界面。左侧是场景树，中央是可旋转视口，右侧是变换和材质属性，底部是快捷操作和对话框。">
+  </picture>
+  <br>
+  <sub>编辑器实录 · 改色、添加、旋转、撤销　<a href="docs/studio.png">查看静态截图</a></sub>
+</p>
 
-## 在本机运行
+## 快速开始
 
-需要 **Node.js 22.13 或更新版本**、npm 和支持 WebGL 2 的浏览器。建议用 Node.js 24。首次安装依赖需要网络。
+准备好 **Node.js 22.13+**、npm 和支持 WebGL 2 的浏览器。推荐 Node.js 24。首次安装依赖需要网络。
 
 ```sh
 git clone https://github.com/SakuraChiyo0v0/sculta-studio.git
@@ -18,42 +34,81 @@ npm run build
 npm start
 ```
 
-打开 [127.0.0.1:4173](http://127.0.0.1:4173/)。开发时可直接运行 `npm run dev`，打开 [127.0.0.1:5173](http://127.0.0.1:5173/)。两个端口的浏览器存档相互独立。
+打开 [**127.0.0.1:4173**](http://127.0.0.1:4173/)。第一次启动会载入示例，可以直接编辑，无需注册或配置 API 密钥。
 
-### 第一次使用
+**复现上面的演示**　点击视口下方的「把屋顶换成樱花粉」和「院子里种一棵樱花树」，再拖动鼠标左键环顾场景。按两次 `Ctrl + Z` 回到起点。这两个快捷操作在本地执行，不调用 AI。
 
-1. 左键拖动旋转，右键平移，滚轮缩放。点击模型或左侧场景树选择部件。双击聚焦，按 `Home` 回到全景。
-2. 按 `G` 后拖动彩色坐标轴移动部件。也可以在右侧输入坐标、旋转角和比例，调整颜色、粗糙度和金属度。按 `V` 切回选择。
-3. 在默认示例里点「把屋顶换成樱花粉」和「院子里种一棵樱花树」。这两个快捷操作在本地执行，无需 Codex。
-4. 打开「代码」查看包含当前修改的脚本。`Ctrl + Enter` 编译并应用。语法或几何计算失败时，保留原场景和待修改的代码。
-5. 点击左上角项目名，新建、重命名、导入 `.sculta` 或切换示例。窄屏可点左右两侧的面板按钮。
+## 编辑器导览
 
-| 示例 | 部件数 | 可以试试 |
-| --- | ---: | --- |
-| [山麓小屋](examples/hill-lane.sculta) | 76 | 改陶瓦、隐藏屋顶分组、给门换颜色 |
-| [小屋内饰](examples/interior.sculta) | 917 | 在客厅挑一块坐垫，或从上方查看家具布局 |
-| [复古收音机](examples/radio.sculta) | 20 | 用毫米调整旋钮或机身，观察圆角 |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/transform.png"><img src="docs/transform.png" width="100%" alt="Sculta Studio · 视口与属性"></a>
+      <br><strong>视口与属性</strong><br>
+      从左侧场景树选择部件，拖动坐标轴，或在右侧输入精确位置。
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/code.png"><img src="docs/code.png" width="100%" alt="Sculta Studio · 脚本编辑器"></a>
+      <br><strong>脚本编辑器</strong><br>
+      高亮的那行代码记录了刚才的移动。改一个数字，回到视口看效果。
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/codex.png"><img src="docs/codex.png" width="100%" alt="Sculta Studio · Codex 对话"></a>
+      <br><strong>Codex 对话</strong><br>
+      在底部描述想改的地方。发送前，用输入框里的部件名核对选区。
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/export.png"><img src="docs/export.png" width="100%" alt="Sculta Studio · 导出菜单"></a>
+      <br><strong>导出菜单</strong><br>
+      保存可编辑的源码，或把可见部件连同分组和材质导出为 GLB。
+    </td>
+  </tr>
+</table>
 
-![室内剖面与独立选中的坐垫](docs/interior.png)
+### 一次移动，一行代码
 
-### 保存和导出
+1. 点击左上角项目名，打开「复古收音机」。
+2. 在场景树搜索 `needle`，选中「指针」。把右侧的 **位置 X** 从 `68` 改为 `80`，按回车。
+3. 点击右上角「代码」，滚动到底部。刚才的移动已经写进脚本。
 
-- 自动保存仅保留当前浏览器、当前地址的**最近一个场景**。切换项目会覆盖该存档。撤销记录最多 50 步，仅在当前页面有效。重要作品请用 `Ctrl + S` 下载源码。
-- **Sculta 源码**包含全部部件和已提交的编辑。显隐状态仅用于当前视口和模型导出。重新打开源码时所有部件可见。
-- **GLB** 保留分组和材质。在 Blender 里选择「文件 → 导入 → glTF 2.0」，按小键盘 `.` 聚焦选中的物体，切到「材质预览」查看颜色。
-- 也可导出 **OBJ、STL、3MF、STEP**。模型文件只包含可见部件。STEP 为多面体数据。打印前请自行检查单位、实体相交和壁厚。
+```diff
++ needle = needle | move(12,0,0)
+```
 
-| 快捷键 | 操作 |
+把 `12` 改成 `6`，按 `Ctrl + Enter`，指针就会移到 **X = 74 mm**。原来的建模步骤仍保留在上方。脚本可以放进 Git，一次移动在代码审查里也清晰可见。编译出错时，编辑器保留上一次成功的场景和待修改的代码。
+
+<details>
+<summary><strong>鼠标、快捷键和内置示例</strong></summary>
+
+左键拖动旋转视角，右键拖动平移，滚轮缩放。双击部件聚焦。窄屏下，点视口两侧按钮展开场景树和属性面板。
+
+| 操作 | 快捷键 |
 | --- | --- |
-| `V` / `G` / `R` / `S` | 选择 / 移动 / 旋转 / 缩放 |
-| `F` / `Home` | 聚焦部件 / 恢复视角 |
-| `Ctrl + D` / `Delete` | 复制 / 删除部件 |
-| `Ctrl + Z` / `Ctrl + Shift + Z` | 撤销 / 重做 |
-| `Ctrl + S` / `Ctrl + Enter` | 下载源码 / 应用编辑器中的脚本 |
+| 选择、移动、旋转、缩放 | `V`、`G`、`R`、`S` |
+| 聚焦所选部件、恢复全景 | `F`、`Home` |
+| 复制、删除 | `Ctrl + D`、`Delete` |
+| 撤销、重做 | `Ctrl + Z`、`Ctrl + Shift + Z` |
+| 下载源码、应用脚本 | `Ctrl + S`、`Ctrl + Enter` |
 
-### 可选的 Codex 对话
+项目菜单里可以新建场景、打开本机的 `.sculta` 文件或切换示例。三个示例的源码都在仓库里。
 
-基础建模和导出在本机运行。需要自由描述修改时，安装并登录 [Codex CLI](https://github.com/openai/codex)，再从能运行该命令的终端启动 Studio。已在 Windows 上用 Codex CLI 0.171.0 验证。
+| 示例源码 | 部件 | 适合体验 |
+| --- | ---: | --- |
+| [山麓小屋](examples/hill-lane.sculta) | 76 | 分组显隐、快捷操作和材质面板 |
+| [小屋内饰](examples/interior.sculta) | 917 | 在[复杂场景](docs/interior.png)里查找、选择和聚焦部件 |
+| [复古收音机](examples/radio.sculta) | 20 | 毫米级坐标和脚本编辑 |
+
+</details>
+
+## 接入 Codex
+
+选中一个部件，底部会显示它的名字。你可以直接描述要保留的细节和想做的改动。
+
+> 只把选中的坐垫改成芥末黄，保留原来的尺寸和位置。
+
+如需使用，安装并登录 [Codex CLI](https://github.com/openai/codex)，再从能运行 `codex` 的终端启动 Studio。
 
 ```sh
 npm install -g @openai/codex
@@ -61,23 +116,43 @@ codex login
 codex login status
 ```
 
-若无法自动发现 CLI，可将环境变量 `CODEX_BIN` 设为原生 `codex` 或 `codex.exe` 的绝对路径，再启动服务。无需把密钥写进项目。点击输入框下方的状态按钮可刷新连接状态。
+按 `Enter` 发送，`Shift + Enter` 换行。Codex 返回的修改通过匹配检查和本地编译后才会应用，可以撤销。每次请求使用当前脚本作为上下文，历史对话仅供本页回看。
 
-选中部件，在输入框写「把选中的门涂成深绿色，保留原来的尺寸」，按 Enter 发送。Shift + Enter 换行。每次请求以当前脚本为上下文，对话记录仅供本页回看。
+> [!IMPORTANT]
+> 首次发送会弹窗确认。本次页面会话中，每次主动发送都会通过 CLI 向模型服务提交**完整脚本、所选部件名和描述**，可能计入账号用量。请勿发送敏感内容。
 
-**隐私与用量**　首次发送会弹窗确认。确认后，本次页面会话中每次主动发送都会通过本机 CLI 向模型服务提交完整脚本、选中部件名和描述，可能计入账号用量。请勿提交敏感内容。连接检测只运行 `codex login status`。
+<details>
+<summary><strong>连接排查与本机服务</strong></summary>
 
-服务仅供单人在本机使用，请使用 `127.0.0.1` 地址，勿向公网或局域网转发。请求有来源检查、长度限制、单请求并发限制和 120 秒超时。CLI 在临时目录中以只读、临时会话运行，忽略用户配置，禁用 shell 工具、插件、应用和网页搜索。模型返回文本替换建议，服务检查匹配唯一性，浏览器编译成功后应用。修改可撤销。静态托管 `dist/` 时没有本机 CLI 接口。
+- 点击对话框下方的连接状态可刷新检测。检测只运行 `codex login status`。若未发现 CLI，可将环境变量 `CODEX_BIN` 指向原生 `codex` 或 `codex.exe` 的绝对路径，再启动服务。无需把密钥写入仓库。已在 Windows 上用 Codex CLI 0.171.0 验证。
+- [本机接口](server/codex.ts)由 Vite 开发和预览服务提供。请使用 `127.0.0.1`，不要转发给局域网或公网。单独托管 `dist/` 不提供 Codex 接口。
+- 接口校验来源和输入长度，一次处理一个请求，120 秒超时。CLI 在临时目录运行只读会话，忽略用户配置，禁用 shell 工具、插件、应用和网页搜索。请在保存前检查生成结果。
 
-## 工作方式与边界
+</details>
 
-- [建模引擎](src/engine/compile.ts)使用 Sculta 0.4.7。每次评估都在独立的 Web Worker 中严格编译，限时 30 秒。大场景可能需要较多内存。
-- [视口](src/viewport.ts)把 GLB 转回脚本单位和 Z 向上坐标。位置以部件包围盒中心为原点。旋转与缩放相对于最近一次编译的几何体。重新应用脚本会把变换写入几何体并建立新的编辑基准。
-- [脚本生成](src/scene.ts)保留原文，在末尾追加变换和材质语句。手动移动会作用于最终部件，引用它的早期表达式不会随之重算。需要联动时请直接改原表达式。
-- 首版支持普通命名网格。一个名称下的阵列作为一个部件编辑。暂不支持直接编辑 `inst()` 实例、网格顶点或导入 GLB 反推源码。材质面板提供单色覆盖，复杂材质建议在脚本中修改。
-- [Codex 接口](server/codex.ts)通过 Vite 的本机开发和预览服务提供。模型生成的代码可能与预期不同，请检查结果。
+## 保存和导出
 
-## 开发与测试
+| 接下来想做什么 | 在编辑器里怎么选 |
+| --- | --- |
+| 下次继续编辑，或把改动纳入版本管理 | 用 `Ctrl + S` 保存 **.sculta**。源码包含隐藏的部件，重新打开时全部可见。 |
+| 到 Blender 里继续制作 | 导出 **GLB**，在 Blender 中选「文件 → 导入 → glTF 2.0」，切换到材质预览查看颜色。 |
+| 交换网格或准备打印 | 选择 **OBJ、STL、3MF 或 STEP**。STEP 为多面体数据，打印前请检查单位、相交和壁厚。 |
+
+模型文件只导出可见部件。本机自动保存只保留当前浏览器、当前地址的最近一个场景。切换项目会覆盖存档，撤销记录只在当前页面保留，最多 50 步。**切换项目前请先下载源码。**
+
+## 参与开发
+
+欢迎[反馈问题](https://github.com/SakuraChiyo0v0/sculta-studio/issues)或提交拉取请求。报告显示或导出问题时，附上浏览器版本、最小可复现脚本和预期效果，会更容易定位。
+
+<details>
+<summary><strong>代码结构、已知限制与测试命令</strong></summary>
+
+- [Sculta 0.4.7](src/engine/compile.ts) 在独立的浏览器工作线程中用 WebAssembly 严格编译，限时 30 秒。大场景可能需要较多内存。
+- [Three.js 视口](src/viewport.ts)把 GLB 转回脚本单位和 Z 向上坐标。位置取部件包围盒中心。重新应用脚本后，当前几何体成为旋转和缩放的新基准。
+- [脚本生成器](src/scene.ts)在原文末尾追加变换和材质语句。引用该部件的早期表达式不会随之重算。需要联动时请直接改原表达式。
+- 目前支持普通命名网格。同一名称下的阵列按一个部件处理。暂不支持直接编辑 `inst()` 实例、网格顶点或从 GLB 反推源码。材质面板提供单色覆盖，复杂材质建议在脚本中修改。
+
+运行 `npm run dev` 打开 [127.0.0.1:5173](http://127.0.0.1:5173/)。开发端口和预览端口的浏览器存档相互独立。
 
 ```sh
 npm test
@@ -86,12 +161,12 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-单元测试使用真实 WASM，检查三个示例、各格式输出、坐标和颜色回读、错误处理和脚本补丁。浏览器测试会在 5188 端口临时启动构建产物，覆盖视口选择、拖动、撤销、脚本失败恢复、导出、移动布局和接口来源检查。可设置 `PW_CHANNEL=chrome` 使用本机 Chrome。自动化测试不会向模型服务发送脚本。
+单元测试用真实 WASM 检查示例、模型输出、变换和颜色回读、错误恢复及脚本补丁。浏览器测试临时使用 5188 端口，覆盖选择、拖动、撤销、导出、移动布局和接口来源检查。设置 `PW_CHANNEL=chrome` 可使用已安装的 Chrome。自动化测试不会向模型服务发送脚本。
 
-## 许可
+</details>
 
-Copyright © 2026 SakuraChiyo0v0 and contributors.
+## 许可与致谢
 
-本仓库的源码和原创示例以 **GPL-3.0-or-later** 发布，可按 GNU GPL 第 3 版或任何后续版本使用、修改与分发，详见 [LICENSE](LICENSE)。项目按现状提供，不附带担保。
+Copyright © 2026 SakuraChiyo0v0 and contributors. 源码和原创示例采用 [GPL-3.0-or-later](LICENSE)，可按 GNU GPL 第 3 版或任何后续版本使用、修改和分发。项目按现状提供，不附带担保。
 
-这是独立的社区项目，与 Sculta 和 OpenAI 官方无隶属关系。感谢 [Sculta](https://github.com/wrong-nebula/sculta)（GPL-3.0-or-later）、[Three.js](https://threejs.org/)（MIT）、[React](https://react.dev/)（MIT）和 [Lucide](https://lucide.dev/)（ISC 与 MIT）。第三方依赖保留各自的许可。
+感谢 [Sculta](https://github.com/wrong-nebula/sculta)、[Three.js](https://threejs.org/)、[React](https://react.dev/) 和 [Lucide](https://lucide.dev/)。第三方依赖保留各自的许可。Sculta Studio 是独立的社区项目，与 Sculta 和 OpenAI 官方无隶属关系。
