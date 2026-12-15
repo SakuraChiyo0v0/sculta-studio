@@ -1,0 +1,107 @@
+import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+async function start(p: Page) {
+  await p.goto('/')
+  await expect(p.locator('.engine')).toContainText('就绪')
+  await expect(p.locator('.count')).toHaveText('76')
+}
+test('canvas selection, orbit, gizmo drag and undo', async ({ page: p }) => {
+  await start(p)
+  const canvas = p.locator('canvas')
+  const before = await canvas.screenshot()
+  await p.mouse.move(480, 350)
+  await p.mouse.down()
+  await p.mouse.move(540, 370, { steps: 5 })
+  await p.mouse.up()
+  expect(await canvas.screenshot()).not.toEqual(before)
+  await p.keyboard.press('Home')
+  await p.mouse.click(748, 505)
+  await expect(p.locator('.obj strong')).toHaveText('入户门')
+  await p.getByTitle('tiles', { exact: true }).click()
+  await p.keyboard.press('g')
+  await expect(p.getByTitle('移动 (G)')).toHaveClass(/active/)
+  const z = p.getByLabel('位置Z')
+  const old = Number(await z.inputValue())
+  await p.mouse.move(716, 177)
+  await p.mouse.down()
+  await p.mouse.move(716, 209, { steps: 5 })
+  await p.mouse.up()
+  expect(Number(await z.inputValue())).toBeLessThan(old - 0.15)
+  await p.keyboard.press('Control+z')
+  await expect(z).toHaveValue(String(old))
+})
+test('local changes, validation rollback, file export, reload and history', async ({ page: p }) => {
+  await start(p)
+  await p.getByText('把屋顶换成樱花粉').click()
+  await expect(p.getByLabel('色值')).toHaveValue('#F59EB9')
+  await p.getByText('院子里种一棵樱花树').click()
+  await expect(p.locator('.count')).toHaveText('81')
+  const x = p.getByLabel('位置X')
+  await x.fill('4.2')
+  await x.press('Escape')
+  await expect(x).toHaveValue('4.97')
+  await x.fill('4.2')
+  await x.press('Enter')
+  await p.keyboard.press('Control+z')
+  await expect(x).toHaveValue('4.97')
+  await p.keyboard.press('Control+Shift+z')
+  await expect(x).toHaveValue('4.2')
+  await p.getByTitle('编辑代码').click()
+  const editor = p.getByLabel('Sculta 源码')
+  const code = await editor.inputValue()
+  expect(code).toContain('studio_tiles')
+  await editor.fill('broken = ???')
+  await p.getByText('应用脚本').click()
+  await expect(p.getByRole('alert')).toContainText('line 1')
+  await editor.fill(code + '\npearl = sphere(0.4) | move(0,0,9)')
+  await p.getByText('应用脚本').click()
+  await expect(p.locator('.count')).toHaveText('82')
+  await p.reload()
+  await expect(p.locator('.count')).toHaveText('82')
+  await expect(p.getByLabel('色值')).toHaveValue('#F59EB9')
+  await p.getByTitle('隐藏主屋顶').click()
+  await p.locator('.export').click()
+  const file = p.waitForEvent('download')
+  await p.getByText('glTF 二进制').click()
+  const bytes = await readFile(await (await file).path())
+  expect(bytes.toString('ascii', 0, 4)).toBe('glTF')
+  const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)))
+  expect(json.nodes.map((n: { name: string }) => n.name)).not.toContain('tiles')
+  await p.getByTitle('添加球体').click()
+  await expect(p.locator('.count')).toHaveText('83')
+  await p.getByTitle('复制部件 (Ctrl+D)').click()
+  await expect(p.locator('.count')).toHaveText('84')
+  await p.getByTitle('删除部件 (Del)').click()
+  await expect(p.locator('.count')).toHaveText('83')
+})
+test('mobile drawers and sample switch', async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.goto('/')
+  await expect(p.locator('.engine')).toContainText('就绪')
+  await p.getByTitle('场景树').click()
+  await expect(p.locator('.left')).toBeVisible()
+  await p.getByLabel('关闭侧栏').click({ position: { x: 350, y: 10 } })
+  await p.locator('.project').click()
+  await p.getByText('复古收音机').click()
+  await expect(p.locator('.project')).toContainText('复古收音机')
+  await p.getByTitle('部件属性').click()
+  await expect(p.locator('.obj strong')).toHaveText('机身外壳')
+  await expect(p.locator('.fieldlabel').first()).toContainText('mm')
+})
+test('bridge rejects foreign origins and malformed or missing input before CLI use', async ({
+  request,
+  baseURL,
+}) => {
+  for (const [origin, status] of [
+    ['https://example.org', 403],
+    [baseURL!, 400],
+    ['', 403],
+  ] as const) {
+    const r = await request.post('/api/codex', {
+      headers: { Origin: origin, 'X-Studio': '1' },
+      data: { request: '' },
+    })
+    expect(r.status()).toBe(status)
+  }
+  expect((await request.get('/api/codex')).status()).toBe(403)
+})
