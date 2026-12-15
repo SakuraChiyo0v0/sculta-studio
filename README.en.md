@@ -6,7 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="https://sakurachiyo0v0.github.io/sculta-studio/"><strong>Try it online ↗</strong></a> ·
+  <a href="#quick-start">Install</a> ·
   <a href="#editor-tour">Tour</a> ·
   <a href="#connect-codex">Codex</a> ·
   <a href="#save-and-export">Export</a> ·
@@ -23,6 +24,10 @@
 </p>
 
 ## Quick start
+
+**[Open the playground →](https://sakurachiyo0v0.github.io/sculta-studio/)** No install or account required. Build, edit scripts and export in the browser. Click **本地指令** for built-in commands or paste **把屋顶换成樱花粉，院子里加一棵樱花树** to try both edits at once. Commands run on your device. Free-form prompts require the [local Codex integration](#connect-codex).
+
+### Run locally
 
 Use **Node.js 22.13+** (24 recommended), npm and a browser with WebGL 2. The first install requires internet access.
 
@@ -159,9 +164,13 @@ npm test
 npm run build
 npx playwright install chromium
 npm run test:ui
+npm run build:play
+npm run test:play
 ```
 
 The unit tests run real WASM. Browser tests temporarily use port 5188. Set `PW_CHANNEL=chrome` to use installed Chrome. The automated tests do not send scripts to a model service.
+
+`build:play` creates a static `site/` directory with relative asset URLs and no CLI requests. Use `test:play` to verify a subdirectory deployment or set `PLAYGROUND_URL` to check an existing site.
 
 </details>
 

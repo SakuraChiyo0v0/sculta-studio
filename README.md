@@ -6,7 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始"><strong>快速开始</strong></a> ·
+  <a href="https://sakurachiyo0v0.github.io/sculta-studio/"><strong>在线试玩 ↗</strong></a> ·
+  <a href="#快速开始">本机安装</a> ·
   <a href="#编辑器导览">界面导览</a> ·
   <a href="#接入-codex">Codex</a> ·
   <a href="#保存和导出">导出</a> ·
@@ -23,6 +24,10 @@
 </p>
 
 ## 快速开始
+
+**[直接打开编辑器 →](https://sakurachiyo0v0.github.io/sculta-studio/)** 无需安装或登录。网页版支持建模、脚本修改和导出。点击「本地指令」查看例子，也可以直接输入「把屋顶换成樱花粉，院子里加一棵樱花树」。这些固定指令只在浏览器里解析。自由对话需要[在本机接入 Codex](#接入-codex)。
+
+### 在电脑上运行
 
 准备好 **Node.js 22.13+**、npm 和支持 WebGL 2 的浏览器。推荐 Node.js 24。首次安装依赖需要网络。
 
@@ -159,9 +164,13 @@ npm test
 npm run build
 npx playwright install chromium
 npm run test:ui
+npm run build:play
+npm run test:play
 ```
 
 单元测试用真实 WASM 检查示例、模型输出、变换和颜色回读、错误恢复及脚本补丁。浏览器测试临时使用 5188 端口，覆盖选择、拖动、撤销、导出、移动布局和接口来源检查。设置 `PW_CHANNEL=chrome` 可使用已安装的 Chrome。自动化测试不会向模型服务发送脚本。
+
+`build:play` 生成纯静态的 `site/`，使用相对资源路径并移除本机 CLI 请求。用 `test:play` 在子路径下验证网页或设置 `PLAYGROUND_URL` 测试已发布的地址。
 
 </details>
 
